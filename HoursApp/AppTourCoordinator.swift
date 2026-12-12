@@ -756,13 +756,16 @@ final class AppTourCoordinator {
                 setStep(.openCantorOptions, after: .zero)
                 return
             }
-            Task { @MainActor [weak self] in
+            stepTransitionTask?.cancel()
+            stepTransitionTask = Task { @MainActor [weak self] in
                 guard let self else { return }
                 try? await Task.sleep(
                     for: self.cantorGuideAppreciationDelay
                 )
-                guard self.isActive,
+                guard !Task.isCancelled,
+                      self.isActive,
                       self.step == .tapFirstNeume else { return }
+                self.stepTransitionTask = nil
                 self.setStep(.openCantorOptions, after: .zero)
             }
 

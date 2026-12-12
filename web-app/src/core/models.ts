@@ -505,6 +505,17 @@ export const OfficeSections = {
     }
     return rubric;
   },
+
+  /**
+   * A text with the mark of a short responsory's first respond, ℟. br., set
+   * as ℟., the mark of the respond repeated. The breviary prints ℟. br.
+   * (*responsorium breve*) before the first respond, and the editions keep
+   * it; the chant opens without it, as the Liber Usualis prints it.
+   */
+  withoutBreveMarks(text: string): string {
+    if (!text.includes(".br.")) return text;
+    return text.replace(/^([℟℣])\.br\./gmu, "$1.");
+  },
 };
 
 export type OfficeDocumentFormat =

@@ -1,4 +1,9 @@
 User-agent: *
 Allow: /$
 Disallow: /corpus/
+# The homepage loads the edition manifest, calendar month, and Office on demand.
+Allow: /corpus/current.json$
+Allow: /corpus/*/manifest.json$
+Allow: /corpus/*/months/*.json$
+Allow: /corpus/o/
 Disallow: /office/

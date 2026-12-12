@@ -33,6 +33,15 @@ public struct HoursLiturgicalCalendarSnapshot: Codable, Equatable, Sendable {
     public let servedFromYear: Int?
     public let servedThroughYear: Int?
     public let storedYears: [Int]?
+    private let cachedYearPlan: PerennialYearPlan?
+
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.days == rhs.days
+            && lhs.tradition == rhs.tradition
+            && lhs.servedFromYear == rhs.servedFromYear
+            && lhs.servedThroughYear == rhs.servedThroughYear
+            && lhs.storedYears == rhs.storedYears
+    }
 
     public init(
         days: [LiturgicalDay],
@@ -51,6 +60,7 @@ public struct HoursLiturgicalCalendarSnapshot: Codable, Equatable, Sendable {
         servedFromYear = plan?.servedYears.lowerBound
         servedThroughYear = plan?.servedYears.upperBound
         storedYears = plan?.storedYears
+        cachedYearPlan = plan
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -105,6 +115,15 @@ public struct HoursLiturgicalCalendarSnapshot: Codable, Equatable, Sendable {
         servedFromYear = try container.decodeIfPresent(Int.self, forKey: .servedFromYear)
         servedThroughYear = try container.decodeIfPresent(Int.self, forKey: .servedThroughYear)
         storedYears = try container.decodeIfPresent([Int].self, forKey: .storedYears)
+        if let servedFromYear, let servedThroughYear, let storedYears,
+           servedFromYear <= servedThroughYear {
+            cachedYearPlan = try? PerennialYearPlan(
+                servedYears: servedFromYear...servedThroughYear,
+                storedYears: storedYears
+            )
+        } else {
+            cachedYearPlan = nil
+        }
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -133,19 +152,32 @@ public struct HoursLiturgicalCalendarSnapshot: Codable, Equatable, Sendable {
         try container.encodeIfPresent(storedYears, forKey: .storedYears)
     }
 
+    private func storedSummary(on date: LocalDay) -> HoursLiturgicalDaySummary? {
+        var low = days.startIndex
+        var high = days.endIndex
+        while low < high {
+            let mid = low + (high - low) / 2
+            let candidate = days[mid].date
+            if candidate == date {
+                return days[mid]
+            } else if candidate < date {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+        return days.first { $0.date == date }
+    }
+
     public func day(on date: LocalDay) -> HoursLiturgicalDaySummary? {
-        guard let servedFromYear, let servedThroughYear, let storedYears else {
-            return days.first { $0.date == date }
+        guard servedFromYear != nil, servedThroughYear != nil, storedYears != nil else {
+            return storedSummary(on: date)
         }
         // A served date is read from the stored year of its type and shown
         // under its own date.
-        guard servedFromYear <= servedThroughYear,
-              let plan = try? PerennialYearPlan(
-                servedYears: servedFromYear...servedThroughYear,
-                storedYears: storedYears
-              ),
+        guard let plan = cachedYearPlan,
               let stored = plan.storedDay(for: date),
-              let day = days.first(where: { $0.date == stored }) else {
+              let day = storedSummary(on: stored) else {
             return nil
         }
         return HoursLiturgicalDaySummary(
@@ -225,7 +257,9 @@ public struct HoursLiturgicalCalendarSnapshotStore: Sendable {
             try? FileManager.default.removeItem(at: supersededFileURL)
         }
         let snapshot = HoursLiturgicalCalendarSnapshot(days: days, tradition: tradition, plan: plan)
-        let data = try JSONEncoder().encode(snapshot)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let data = try encoder.encode(snapshot)
         if let existing = try? Data(contentsOf: fileURL) {
             if existing == data {
                 return false

@@ -1,8 +1,9 @@
-import type {
-  ChantScore,
-  ChantTimeline,
-  OfficeDocumentFormat,
-  OfficeSection,
+import {
+  OfficeSections,
+  type ChantScore,
+  type ChantTimeline,
+  type OfficeDocumentFormat,
+  type OfficeSection,
 } from "@/core/models.ts";
 import {
   GregorianScoreParser,
@@ -87,7 +88,27 @@ function displaySections(
       OfficePrayerText.writingOutSungLayForms(arranged),
     ),
   );
-  return showsScores ? sections : writingOutSungWords(sections);
+  return markingRespondsPlainly(
+    showsScores ? sections : writingOutSungWords(sections),
+  );
+}
+
+/** The mark of a short responsory's first respond, ℟. br., is set as ℟.
+ * (`OfficeSections.withoutBreveMarks`), last of all: what arranges an Hour,
+ * and what writes out its words where the chant is not shown, reads the
+ * mark as the edition prints it. */
+function markingRespondsPlainly(
+  sections: readonly OfficeSection[],
+): OfficeSection[] {
+  return sections.map((section) => {
+    const latin = OfficeSections.withoutBreveMarks(section.latin);
+    const english =
+      section.english == null
+        ? section.english
+        : OfficeSections.withoutBreveMarks(section.english);
+    if (latin === section.latin && english === section.english) return section;
+    return { ...section, latin, english };
+  });
 }
 
 function arrangedSections(
@@ -1192,7 +1213,14 @@ function presentationSections(
         englishParagraphs !== null &&
         chantsCoveringText.has(chant.id)
       ) {
-        english = presentationTranslation(englishParagraphs[paragraphIndex]);
+        // A single lesson score can cover both an attribution and the reading.
+        const indices =
+          chants.length === 1 && /^Lectio [1-9]$/.test(text.title)
+            ? matchedParagraphs[0]
+            : [paragraphIndex];
+        english = indices
+          .map((i) => presentationTranslation(englishParagraphs[i]))
+          .join("\n\n");
       } else {
         english = chant.english ?? null;
       }
@@ -1704,7 +1732,9 @@ function contentTargetID(
   const gabc = chant.chant?.gabc;
   if (gabc == null) return null;
   const body = componentsSeparatedBy(gabc, "%%").slice(1).join("%%");
-  const scoredWords = normalizedLatinWords(body.length === 0 ? gabc : body);
+  const scoredWords = normalizedLatinWords(
+    (body.length === 0 ? gabc : body).replace(parenthesized, ""),
+  );
   if (!(scoredWords.length >= 4)) return null;
 
   let best: { readonly id: string; readonly run: number } | null = null;
@@ -1728,7 +1758,9 @@ function scoredWords(section: OfficeSection): string[] {
   const gabc = section.chant?.gabc;
   if (gabc == null) return [];
   const body = componentsSeparatedBy(gabc, "%%").slice(1).join("%%");
-  return normalizedLatinWords(body.length === 0 ? gabc : body);
+  return normalizedLatinWords(
+    (body.length === 0 ? gabc : body).replace(parenthesized, ""),
+  );
 }
 
 function scoreCovers(chant: OfficeSection, text: OfficeSection): boolean {
@@ -1757,7 +1789,8 @@ function scoreCoversParagraph(
 const parenthesized = /\([^)]*\)/gu;
 
 function normalizedLatinWords(value: string): string[] {
-  let result = value.replace(parenthesized, "");
+  // Parentheses in prose enclose spoken words. Strip only GABC notation at the score boundary.
+  let result = value;
   // GABC emphasis may divide a single word, as in *tu*(k)um.
   // Remove its inline markers instead of treating them as word
   // boundaries, while the surrounding whitespace still separates

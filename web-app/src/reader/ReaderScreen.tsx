@@ -10,8 +10,13 @@ import {
   type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
-import { useNavigate, useParams } from "react-router-dom";
-import { readerLanguage, readerPage } from "@/app/appModel.ts";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import {
+  readerLanguage,
+  readerPage,
+  type ReaderLanguage,
+} from "@/app/appModel.ts";
+import type { OfficeTradition } from "@/app/officeTradition.ts";
 import type { OfficeReaderScrollAnchor } from "@/app/launch.ts";
 import { useAppModel, useAppState, useServices } from "@/app/context.tsx";
 import { parseOfficeRoute } from "@/app/routes.ts";
@@ -19,6 +24,7 @@ import { CantorBar } from "@/cantor/CantorBar.tsx";
 import { usePlayback, usePlaybackState } from "@/cantor/usePlayback.ts";
 import {
   LocalDays,
+  ObservanceTitle,
   OfficeDocuments,
   OfficeHours,
   OfficeSectionKinds,
@@ -28,12 +34,18 @@ import {
   type OfficeSection,
 } from "@/core/models.ts";
 import { notationFontsReady, type EngravedNeume } from "@/notation/engraver.ts";
+import {
+  readerLinkState,
+  readerSectionKey,
+  replaceReaderLink,
+} from "./readerLink.ts";
 import { OfficeHeader } from "./OfficeHeader.tsx";
 import { OfficeSectionView } from "./OfficeSectionView.tsx";
 import { OutlineSheet } from "./OutlineSheet.tsx";
 import { PrayerOptionsSheet } from "./PrayerOptionsSheet.tsx";
 import {
   CantorGuideViewportTracking,
+  OfficeReaderOutlineBuilder,
   OfficeReaderPageTurn,
   OfficeReaderPresentation,
   type PartBounds,
@@ -156,8 +168,10 @@ export function Reader({
   office,
   skyHour = office.hour,
   place,
+  edition,
   title,
   titleEnglish,
+  massHeading,
   onClose,
   header,
 }: {
@@ -168,6 +182,9 @@ export function Reader({
   /** Where the reader was left, and how it remembers; none, it opens at
    * the head of its document and keeps no place. */
   place?: ReaderPlace;
+  edition: OfficeTradition;
+  /** Full title, including the choice among a day’s Masses. */
+  massHeading?: string;
   /** The bar's title: the Hour's Latin name unless another is given. */
   title?: string;
   /** The bar's title where the English is shown alone: the Hour's English
@@ -200,9 +217,32 @@ export function Reader({
 
   // Both languages are read on two pages, the Latin and the English, and
   // either language alone on its one page.
-  const language = readerLanguage(state);
+  const [link] = useState(() => readerLinkState(window.location.search));
+  const [linkedPage, setLinkedPage] = useState(link.page);
+  const savedLanguage = readerLanguage(state);
+  const [offersBoth, setOffersBoth] = useState(
+    () =>
+      !!link.page && savedLanguage !== "both" && savedLanguage !== link.page,
+  );
+  // When a link names a part of the Ordinary, show it for this Mass even
+  // when this reader customarily reads only the propers.
+  const [revealOrdinary, setRevealOrdinary] = useState(() => {
+    if (!isMass || !link.section || state.showsMassOrdinary) return false;
+    const target = OfficeReaderOutlineBuilder.entries(
+      office.sections,
+      office.sections,
+    ).find((entry) => readerSectionKey(entry) === link.section);
+    return office.sections.some(
+      (section) => section.id === target?.id && section.ordinary,
+    );
+  });
+  const showsMassOrdinary = revealOrdinary || state.showsMassOrdinary;
+  const language = offersBoth ? "both" : savedLanguage;
   const isPaged = language === "both";
-  const shownPage = readerPage(state);
+  const shownPage = linkedPage ?? readerPage(state);
+  const sharesSection = useRef(link.section);
+  const manualScroll = useRef(false);
+  const hasLatin = language !== "english";
 
   // While the office is laid out for paper its chant is engraved for the
   // paper's column, whatever the width of the window. Paper cannot be
@@ -232,19 +272,19 @@ export function Reader({
   // for the English page reads every score again.
   const latinPresentation = useMemo(
     () =>
-      state.showsLatin
+      hasLatin
         ? OfficeReaderPresentation.prepare(
             office,
             state.usesCompactPsalmody,
-            state.showsMassOrdinary,
+            showsMassOrdinary,
             state.showsChant,
           )
         : null,
     [
       office,
-      state.showsLatin,
+      hasLatin,
       state.usesCompactPsalmody,
-      state.showsMassOrdinary,
+      showsMassOrdinary,
       state.showsChant,
     ],
   );
@@ -256,16 +296,11 @@ export function Reader({
         ? OfficeReaderPresentation.prepare(
             office,
             state.usesCompactPsalmody,
-            state.showsMassOrdinary,
+            showsMassOrdinary,
             false,
           )
         : null,
-    [
-      laysOutEnglish,
-      office,
-      state.usesCompactPsalmody,
-      state.showsMassOrdinary,
-    ],
+    [laysOutEnglish, office, state.usesCompactPsalmody, showsMassOrdinary],
   );
   // The chant engraved is the Latin page's, where the Latin is read. One
   // language at least is shown, and its page is laid out.
@@ -339,6 +374,25 @@ export function Reader({
   const isReady =
     prepared !== null && samePreparation(prepared.key, preparationKey);
 
+  useEffect(() => {
+    const feast =
+      office.observance?.titleEnglish ||
+      ObservanceTitle.latin(
+        office.observance?.titleLatin || office.contextLabel,
+      );
+    const date = LocalDays.date(office.date).toLocaleDateString("en-US", {
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    });
+    const heading =
+      massHeading ?? `${OfficeDocuments.englishName(office)} for ${feast}`;
+    document.title = `${heading} · ${date} | Hours`;
+    return () => {
+      document.title = "Hours";
+    };
+  }, [massHeading, office]);
+
   // MARK: Printing
 
   // Staves engraved for the window would be cut off by a narrower page, and
@@ -407,6 +461,15 @@ export function Reader({
 
   // MARK: Place in the office
 
+  // Scrolling the native scrollbar need not deliver a wheel or pointer event.
+  // Keep the position we set during a layout or page turn so the scroll
+  // listener can distinguish it from a reader moving through a Mass.
+  const layoutScrollY = useRef(0);
+  const setReaderScroll = useCallback((top: number) => {
+    window.scrollTo(0, top);
+    layoutScrollY.current = window.scrollY;
+  }, []);
+
   /** The element of a section, or of the head, on a page. */
   const elementOf = useCallback(
     (page: ReaderPageName, sectionID: string) =>
@@ -443,8 +506,7 @@ export function Reader({
       if (!place) return false;
       const element = elementOf(page, place.sectionID);
       if (!element) return false;
-      window.scrollTo(
-        0,
+      setReaderScroll(
         window.scrollY +
           element.getBoundingClientRect().top -
           readerBarHeight -
@@ -452,7 +514,7 @@ export function Reader({
       );
       return true;
     },
-    [elementOf, pagePresentation],
+    [elementOf, setReaderScroll],
   );
 
   /** The tops and feet of a page's parts on the screen, its head first. */
@@ -501,17 +563,27 @@ export function Reader({
       );
       const element = placed ? elementOf(page, placed.sectionID) : null;
       if (!placed || !element) return false;
-      window.scrollTo(
-        0,
+      setReaderScroll(
         window.scrollY + element.getBoundingClientRect().top - placed.top,
       );
       return true;
     },
-    [elementOf, partsOn],
+    [elementOf, partsOn, setReaderScroll],
   );
 
   const latestAnchor = useRef<OfficeReaderScrollAnchor | null>(null);
   const latestReading = useRef<Reading | null>(null);
+  const outline = pagePresentation(shownPage).outlineEntries;
+  const sectionAtBar = useCallback(() => {
+    for (let i = outline.length - 1; i >= 0; i--) {
+      const entry = outline[i];
+      const top = elementOf(shownPage, entry.id)?.getBoundingClientRect().top;
+      if (top !== undefined && top <= readerBarHeight + 2)
+        return readerSectionKey(entry);
+    }
+    return null;
+  }, [elementOf, outline, shownPage]);
+
   useEffect(() => {
     if (!isReady || isPrinting) return;
     let timer: number | undefined;
@@ -519,33 +591,99 @@ export function Reader({
       latestAnchor.current = anchorOn(shownPage);
       latestReading.current = readingPlaceOn(shownPage);
       place?.remember(window.scrollY, latestAnchor.current);
+      if (manualScroll.current) {
+        sharesSection.current = sectionAtBar();
+        replaceReaderLink(edition, shownPage, sharesSection.current);
+      }
     };
     const onScroll = () => {
+      if (
+        isMass &&
+        restored.current &&
+        Math.abs(window.scrollY - layoutScrollY.current) > 1
+      )
+        manualScroll.current = true;
       window.clearTimeout(timer);
       timer = window.setTimeout(remember, 160);
+    };
+    const onMove = () => {
+      manualScroll.current = true;
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        [
+          "ArrowDown",
+          "ArrowUp",
+          "PageDown",
+          "PageUp",
+          "Home",
+          "End",
+          " ",
+        ].includes(event.key)
+      )
+        onMove();
     };
     const onHide = () => {
       if (document.hidden) remember();
     };
+    window.addEventListener("wheel", onMove, { passive: true });
+    window.addEventListener("touchmove", onMove, { passive: true });
+    window.addEventListener("keydown", onKey);
     window.addEventListener("scroll", onScroll, { passive: true });
     document.addEventListener("visibilitychange", onHide);
     window.addEventListener("pagehide", remember);
     return () => {
       window.clearTimeout(timer);
+      window.removeEventListener("wheel", onMove);
+      window.removeEventListener("touchmove", onMove);
+      window.removeEventListener("keydown", onKey);
       window.removeEventListener("scroll", onScroll);
       document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("pagehide", remember);
     };
-  }, [anchorOn, isPrinting, isReady, place, readingPlaceOn, shownPage]);
+  }, [
+    anchorOn,
+    edition,
+    isMass,
+    isPrinting,
+    isReady,
+    place,
+    readingPlaceOn,
+    sectionAtBar,
+    shownPage,
+  ]);
 
-  // An office opens at its head, unless the reader is returning to it.
+  // A copied address opens at its named section. Reloading a local reader
+  // entry also retains the more precise place saved within that section.
   useLayoutEffect(() => {
     if (!isReady || restored.current) return;
     restored.current = true;
-    if (!standAt(shownPage, place?.restoredAnchor() ?? null)) {
-      window.scrollTo(0, place?.restoredOffset() ?? 0);
+    const localEntry =
+      window.history.state?.officeReaderURL === window.location.href;
+    const shared = !!(link.page || link.section || link.edition);
+    const saved = place?.restoredAnchor() ?? null;
+    const target = outline.find(
+      (entry) => readerSectionKey(entry) === link.section,
+    );
+    if (shared && !(localEntry && saved)) {
+      if (!target || !standAt(shownPage, { sectionID: target.id, offset: 0 }))
+        setReaderScroll(0);
+    } else if (!standAt(shownPage, saved)) {
+      setReaderScroll(place?.restoredOffset() ?? 0);
     }
-  }, [isReady, place, shownPage, standAt]);
+    sharesSection.current = target ? link.section : sectionAtBar();
+    replaceReaderLink(edition, shownPage, sharesSection.current);
+  }, [
+    edition,
+    isReady,
+    link,
+    outline,
+    place,
+    sectionAtBar,
+    shownPage,
+    standAt,
+    setReaderScroll,
+  ]);
 
   // Re-engraving at a new size or width must not lose the reader's place.
   // The place is the one last noted while reading: once the staves have been
@@ -630,12 +768,11 @@ export function Reader({
     (sectionID: string) => {
       const element = elementOf(shownPage, sectionID);
       if (!element) return;
-      window.scrollTo(
-        0,
+      setReaderScroll(
         window.scrollY + element.getBoundingClientRect().top - readerBarHeight,
       );
     },
-    [elementOf, shownPage],
+    [elementOf, shownPage, setReaderScroll],
   );
 
   const close = () => {
@@ -722,9 +859,23 @@ export function Reader({
       if (!isPaged || page === shownPage) return;
       if (selected) closeCantorGuide();
       pendingTurn.current = readingPlaceOn(shownPage);
-      model.turnReaderPage(page);
+      if (manualScroll.current) sharesSection.current = sectionAtBar();
+      manualScroll.current = false;
+      setLinkedPage(page);
+      replaceReaderLink(edition, page, sharesSection.current);
+      if (place) model.turnReaderPage(page);
     },
-    [closeCantorGuide, isPaged, model, readingPlaceOn, selected, shownPage],
+    [
+      closeCantorGuide,
+      edition,
+      isPaged,
+      model,
+      place,
+      readingPlaceOn,
+      sectionAtBar,
+      selected,
+      shownPage,
+    ],
   );
 
   // The left and right arrows turn back to the Latin and on to the English,
@@ -765,7 +916,7 @@ export function Reader({
   // the page keeps its own vertical scrolling (`touch-action`).
   useEffect(() => {
     const area = column.current;
-    if (!isPaged || selected || !area) return;
+    if (!isPaged || !area) return;
     let drag: { id: number; x: number; y: number; time: number } | null = null;
     const onDown = (event: PointerEvent) => {
       if (
@@ -812,7 +963,7 @@ export function Reader({
       area.removeEventListener("pointerup", onUp);
       area.removeEventListener("pointercancel", onCancel);
     };
-  }, [column, isPaged, selected, shownPage, turn]);
+  }, [column, isPaged, shownPage, turn]);
 
   const pageTabs = useRef<HTMLDivElement>(null);
   const onTabKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -842,6 +993,7 @@ export function Reader({
           office={office}
           showsLatin={showsLatin}
           showsEnglish={showsEnglish}
+          edition={edition}
           elementID={pageElementID(page, topAnchorID)}
         />
         {sections.length === 0 ? (
@@ -992,6 +1144,12 @@ export function Reader({
         onOpenChange={setShowsOutline}
         entries={pagePresentation(shownPage).outlineEntries}
         onSelect={(sectionID) => {
+          const entry = outline.find((entry) => entry.id === sectionID);
+          if (entry) {
+            manualScroll.current = false;
+            sharesSection.current = readerSectionKey(entry);
+            replaceReaderLink(edition, shownPage, sharesSection.current);
+          }
           setShowsOutline(false);
           // Jump once the sheet has gone, so the page is free to move.
           window.setTimeout(() => jumpTo(sectionID), 220);
@@ -1001,6 +1159,20 @@ export function Reader({
         open={showsOptions}
         onOpenChange={setShowsOptions}
         isMass={isMass}
+        language={language}
+        showsMassOrdinary={showsMassOrdinary}
+        onMassOrdinaryChange={(shows) => {
+          setRevealOrdinary(false);
+          model.setShowsMassOrdinary(shows);
+        }}
+        onLanguageChange={(chosen: ReaderLanguage) => {
+          const page = chosen === "both" ? shownPage : chosen;
+          model.setReaderLanguage(chosen);
+          if (chosen === "both") model.turnReaderPage(page);
+          setOffersBoth(false);
+          setLinkedPage(null);
+          replaceReaderLink(edition, page, sharesSection.current);
+        }}
       />
       {selected && (
         <CantorBar
@@ -1019,7 +1191,17 @@ export default function ReaderScreen() {
   const navigate = useNavigate();
   const model = useAppModel();
   const state = useAppState();
-  const { appearance } = useServices();
+  const { appearance, corpus } = useServices();
+  const location = useLocation();
+  const edition =
+    readerLinkState(location.search).edition ?? state.officeTradition;
+  const differentEdition = edition !== state.officeTradition;
+  const [shared, setShared] = useState<{
+    routeKey: string;
+    office?: OfficeDocument;
+    error?: string;
+  } | null>(null);
+  const routeKey = `${edition}/${params.date}/${params.hour}`;
   const route = useMemo(
     () => parseOfficeRoute(params.date, params.hour),
     [params.date, params.hour],
@@ -1030,28 +1212,48 @@ export default function ReaderScreen() {
       navigate("/", { replace: true });
       return;
     }
-    void model.start().then(() => model.selectOffice(route.day, route.hour));
-  }, [model, navigate, route]);
+    let current = true;
+    if (differentEdition) {
+      void corpus.office(edition, route.day, route.hour).then(
+        (office) => {
+          if (current) setShared({ routeKey, office });
+        },
+        () => {
+          if (current)
+            setShared({ routeKey, error: "This Office could not be loaded." });
+        },
+      );
+    } else {
+      void model.start().then(() => {
+        if (current) return model.selectOffice(route.day, route.hour);
+      });
+    }
+    return () => {
+      current = false;
+    };
+  }, [corpus, differentEdition, edition, model, navigate, route, routeKey]);
 
-  const office =
+  const sharedOffice = shared?.routeKey === routeKey ? shared : null;
+  const selectedOffice =
     route &&
     state.office &&
     LocalDays.equals(state.office.date, route.day) &&
     state.office.hour === route.hour
       ? state.office
       : null;
+  const office = differentEdition ? sharedOffice?.office : selectedOffice;
 
   useEffect(() => {
     if (!office) return;
-    model.beginReaderSession(office);
+    if (!differentEdition) model.beginReaderSession(office);
     // In the reader the appearance follows the open office's hour.
     appearance.setDisplayedHour(office.hour);
-  }, [appearance, model, office]);
+  }, [appearance, differentEdition, model, office]);
 
   // An Hour keeps its place in the reader session.
   const place = useMemo<ReaderPlace | undefined>(
     () =>
-      office
+      office && !differentEdition
         ? {
             restoredAnchor: () => model.restoredReaderScrollAnchor(office),
             restoredOffset: () => model.restoredReaderScrollOffset(office),
@@ -1059,16 +1261,26 @@ export default function ReaderScreen() {
               model.updateReaderScrollOffset(offset, office, anchor),
           }
         : undefined,
-    [model, office],
+    [differentEdition, model, office],
   );
 
-  if (office) return <Reader key={office.id} office={office} place={place} />;
+  if (office)
+    return (
+      <Reader
+        key={`${office.id}/${location.key}`}
+        office={office}
+        place={place}
+        edition={edition}
+      />
+    );
+  const selectionError = state.isLoading ? null : state.errorMessage;
+  const error = differentEdition ? sharedOffice?.error : selectionError;
   return (
     <main className="reader reader--unloaded">
-      {state.errorMessage && !state.isLoading ? (
+      {error ? (
         <div className="reader__status" role="alert">
           <h1>Office unavailable</h1>
-          <p>{state.errorMessage}</p>
+          <p>{error}</p>
           <button type="button" onClick={() => navigate("/")}>
             Back
           </button>

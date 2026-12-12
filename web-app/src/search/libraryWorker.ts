@@ -40,7 +40,9 @@ let opened: {
   repository: SearchRepository;
   /** The Missal the library carries, if it was exported with one. */
   missal: MissalSearch | null;
+  isPersistent: boolean;
 } | null = null;
+let queue: Promise<void> = Promise.resolve();
 
 function module(): Promise<Sqlite3Static> {
   sqlite ??= sqlite3InitModule();
@@ -115,7 +117,7 @@ async function open(
   report: (received: number) => void,
 ): Promise<{ isPersistent: boolean }> {
   const name = fileName(source);
-  if (opened?.name === name) return { isPersistent: true };
+  if (opened?.name === name) return { isPersistent: opened.isPersistent };
   opened?.database.close();
   opened = null;
 
@@ -187,6 +189,7 @@ async function open(
       tradition: source.tradition,
     }),
     missal: MissalSearch.open(adapter(database)),
+    isPersistent,
   };
   return { isPersistent };
 }
@@ -291,13 +294,16 @@ self.onmessage = (event: MessageEvent<SearchRequest>) => {
       progress: { received, total },
     } satisfies SearchReply);
   };
-  answer(call, report).then(
-    (value) => self.postMessage({ id, ok: true, value } satisfies SearchReply),
-    (error: unknown) =>
+  queue = queue.then(async () => {
+    try {
+      const value = await answer(call, report);
+      self.postMessage({ id, ok: true, value } satisfies SearchReply);
+    } catch (error: unknown) {
       self.postMessage({
         id,
         ok: false,
         message: error instanceof Error ? error.message : String(error),
-      } satisfies SearchReply),
-  );
+      } satisfies SearchReply);
+    }
+  });
 };

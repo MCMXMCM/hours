@@ -10,12 +10,12 @@ a Roman 1954 edition, an offline Guide to Chant, and a rubrics reference.
 
 Hours is available from the
 [App Store](https://apps.apple.com/us/app/hours-roman-breviary/id6794589632);
-product information is at [horarum.com](https://horarum.com/).
+product information is at [horarum.com/about](https://horarum.com/about).
 
 ## What is included
 
 This repository is the source of the app as it is distributed. This revision
-corresponds to Hours 1.2.2 (build 71). It contains:
+corresponds to Hours 1.2.5 (build 79). It contains:
 
 - The SwiftUI app, shared core, and widget source
 - Gregorian notation and chant-playback code

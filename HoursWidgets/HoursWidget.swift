@@ -3,7 +3,11 @@ import OSLog
 import SwiftUI
 import WidgetKit
 
-private struct HoursEntry: TimelineEntry {
+// The entry and its provider hold no main-actor state. WidgetKit's provider
+// protocol is not main-actor isolated, so a main-actor provider would carry
+// a run-time check that ends the widget if WidgetKit ever calls it from
+// another thread.
+private nonisolated struct HoursEntry: TimelineEntry {
     let date: Date
     let appearanceMode: String
     let liturgicalDay: HoursLiturgicalDaySummary?
@@ -19,7 +23,7 @@ private struct HoursEntry: TimelineEntry {
     )
 }
 
-private struct HoursTimelineProvider: TimelineProvider {
+private nonisolated struct HoursTimelineProvider: TimelineProvider {
     private static let logger = Logger(
         subsystem: "com.matthewmccarty.hours.widgets",
         category: "CalendarSnapshot"
@@ -296,9 +300,6 @@ private struct WidgetPalette: Equatable {
     let background: Color
     let foreground: Color
     let secondary: Color
-    let ring: Color
-    let ringText: Color
-    let divider: Color
     let accent: Color
 
     init(colorScheme: ColorScheme) {
@@ -314,16 +315,10 @@ private struct WidgetPalette: Equatable {
                 blue: 0.82
             )
             secondary = foreground.opacity(0.68)
-            ring = Color(white: 0.035)
-            ringText = Color(white: 0.90)
-            divider = Color(white: 0.30)
         } else {
             background = .white
             foreground = Color(white: 0.06)
             secondary = foreground.opacity(0.62)
-            ring = Color(white: 0.06)
-            ringText = Color(white: 0.92)
-            divider = Color(white: 0.55)
         }
     }
 }
@@ -354,327 +349,6 @@ private struct CanonicalHourWidgetWheel: View {
         return "WidgetWheel\(hourName)"
             + (usesMediumLabelRing ? "Medium" : "")
             + (palette.isDark ? "Dark" : "Light")
-    }
-}
-
-private struct LegacyCanonicalHourWidgetWheel: View {
-    let selectedHour: OfficeHour
-    let palette: WidgetPalette
-
-    private static let sectors: [WidgetHourSector] = [
-        WidgetHourSector(
-            hour: .matins,
-            startDegrees: 0,
-            endDegrees: 60,
-            textureName: "MatutinumTexture"
-        ),
-        WidgetHourSector(
-            hour: .lauds,
-            startDegrees: 60,
-            endDegrees: 90,
-            textureName: "LaudesTexture"
-        ),
-        WidgetHourSector(
-            hour: .prime,
-            startDegrees: 90,
-            endDegrees: 120,
-            textureName: "PrimaTexture"
-        ),
-        WidgetHourSector(
-            hour: .terce,
-            startDegrees: 120,
-            endDegrees: 150,
-            textureName: "TertiaTexture"
-        ),
-        WidgetHourSector(
-            hour: .sext,
-            startDegrees: 150,
-            endDegrees: 195,
-            textureName: "SextaTexture"
-        ),
-        WidgetHourSector(
-            hour: .none,
-            startDegrees: 195,
-            endDegrees: 240,
-            textureName: "NonaTexture"
-        ),
-        WidgetHourSector(
-            hour: .vespers,
-            startDegrees: 240,
-            endDegrees: 300,
-            textureName: "VesperaeTexture"
-        ),
-        WidgetHourSector(
-            hour: .compline,
-            startDegrees: 300,
-            endDegrees: 360,
-            textureName: "CompletoriumTexture"
-        ),
-    ]
-
-    var body: some View {
-        GeometryReader { proxy in
-            let size = min(proxy.size.width, proxy.size.height)
-
-            ZStack {
-                wheelCanvas
-
-                ForEach(Self.sectors) { sector in
-                    Text(sector.hour.latinName)
-                        .font(
-                            .system(
-                                size: max(7, size * 0.039),
-                                weight: sector.hour == selectedHour
-                                    ? .bold
-                                    : .semibold,
-                                design: .serif
-                            )
-                        )
-                        .foregroundStyle(
-                            sector.hour == selectedHour
-                                ? palette.accent
-                                : palette.foreground
-                        )
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.55)
-                        .frame(width: size * sector.labelWidth)
-                        .offset(y: -size * 0.456)
-                        .rotationEffect(.degrees(sector.centerDegrees))
-                }
-            }
-            .frame(width: size, height: size)
-            .rotationEffect(
-                .degrees(-selectedSector.centerDegrees)
-            )
-            .frame(
-                width: proxy.size.width,
-                height: proxy.size.height
-            )
-        }
-        .accessibilityHidden(true)
-    }
-
-    private var wheelCanvas: some View {
-        Canvas { context, size in
-            let diameter = min(size.width, size.height)
-            let center = CGPoint(
-                x: size.width / 2,
-                y: size.height / 2
-            )
-            let radius = diameter * 0.45
-            let innerRadius = diameter * 0.083
-            let sectorRadius = diameter * 0.408
-            let outerRing = Path(
-                ellipseIn: CGRect(
-                    x: center.x - radius,
-                    y: center.y - radius,
-                    width: radius * 2,
-                    height: radius * 2
-                )
-            )
-            context.fill(outerRing, with: .color(palette.ring))
-
-            for sector in Self.sectors {
-                let path = sectorPath(
-                    sector,
-                    center: center,
-                    innerRadius: innerRadius,
-                    outerRadius: sectorRadius
-                )
-
-                context.drawLayer { layer in
-                    layer.clip(to: path)
-                    let image = layer.resolve(
-                        Image(sector.textureName)
-                    )
-                    layer.draw(
-                        image,
-                        in: CGRect(
-                            x: center.x - sectorRadius,
-                            y: center.y - sectorRadius,
-                            width: sectorRadius * 2,
-                            height: sectorRadius * 2
-                        )
-                    )
-
-                    if sector.hour != selectedHour {
-                        layer.fill(
-                            path,
-                            with: .color(
-                                palette.background.opacity(0.18)
-                            )
-                        )
-                    }
-                }
-
-                context.stroke(
-                    path,
-                    with: .color(palette.divider),
-                    lineWidth: max(0.7, diameter * 0.004)
-                )
-            }
-
-            for index in 0..<24 {
-                let numeral = Self.romanNumeral((index % 12) + 1)
-                let text = context.resolve(
-                    Text(numeral)
-                        .font(
-                            .system(
-                                size: max(5, diameter * 0.021),
-                                weight: .semibold,
-                                design: .serif
-                            )
-                        )
-                        .foregroundStyle(palette.ringText)
-                )
-                let angle =
-                    Double(index) / 24 * 2 * Double.pi - Double.pi / 2
-                let point = CGPoint(
-                    x: center.x + cos(angle) * diameter * 0.429,
-                    y: center.y + sin(angle) * diameter * 0.429
-                )
-                context.draw(text, at: point)
-            }
-
-            let centerDisc = Path(
-                ellipseIn: CGRect(
-                    x: center.x - innerRadius,
-                    y: center.y - innerRadius,
-                    width: innerRadius * 2,
-                    height: innerRadius * 2
-                )
-            )
-            context.fill(centerDisc, with: .color(palette.ring))
-            context.stroke(
-                centerDisc,
-                with: .color(palette.divider),
-                lineWidth: max(0.7, diameter * 0.004)
-            )
-            drawJerusalemCross(
-                in: &context,
-                center: center,
-                size: diameter * 0.064
-            )
-        }
-    }
-
-    private var selectedSector: WidgetHourSector {
-        Self.sectors.first { $0.hour == selectedHour }
-            ?? Self.sectors[0]
-    }
-
-    private func sectorPath(
-        _ sector: WidgetHourSector,
-        center: CGPoint,
-        innerRadius: CGFloat,
-        outerRadius: CGFloat
-    ) -> Path {
-        var path = Path()
-        path.addArc(
-            center: center,
-            radius: outerRadius,
-            startAngle: .degrees(sector.startDegrees - 90),
-            endAngle: .degrees(sector.endDegrees - 90),
-            clockwise: false
-        )
-        path.addArc(
-            center: center,
-            radius: innerRadius,
-            startAngle: .degrees(sector.endDegrees - 90),
-            endAngle: .degrees(sector.startDegrees - 90),
-            clockwise: true
-        )
-        path.closeSubpath()
-        return path
-    }
-
-    private func drawJerusalemCross(
-        in context: inout GraphicsContext,
-        center: CGPoint,
-        size: CGFloat
-    ) {
-        var cross = Path()
-        cross.addRect(
-            CGRect(
-                x: center.x - size * 0.09,
-                y: center.y - size * 0.50,
-                width: size * 0.18,
-                height: size
-            )
-        )
-        cross.addRect(
-            CGRect(
-                x: center.x - size * 0.50,
-                y: center.y - size * 0.09,
-                width: size,
-                height: size * 0.18
-            )
-        )
-
-        let satelliteOffset = size * 0.63
-        for xDirection in [-1.0, 1.0] {
-            for yDirection in [-1.0, 1.0] {
-                let point = CGPoint(
-                    x: center.x + satelliteOffset * xDirection,
-                    y: center.y + satelliteOffset * yDirection
-                )
-                cross.addRect(
-                    CGRect(
-                        x: point.x - size * 0.04,
-                        y: point.y - size * 0.17,
-                        width: size * 0.08,
-                        height: size * 0.34
-                    )
-                )
-                cross.addRect(
-                    CGRect(
-                        x: point.x - size * 0.17,
-                        y: point.y - size * 0.04,
-                        width: size * 0.34,
-                        height: size * 0.08
-                    )
-                )
-            }
-        }
-        context.fill(cross, with: .color(palette.ringText))
-    }
-
-    private static func romanNumeral(_ value: Int) -> String {
-        switch value {
-        case 1: "I"
-        case 2: "II"
-        case 3: "III"
-        case 4: "IV"
-        case 5: "V"
-        case 6: "VI"
-        case 7: "VII"
-        case 8: "VIII"
-        case 9: "IX"
-        case 10: "X"
-        case 11: "XI"
-        default: "XII"
-        }
-    }
-}
-
-private struct WidgetHourSector: Identifiable {
-    let hour: OfficeHour
-    let startDegrees: Double
-    let endDegrees: Double
-    let textureName: String
-
-    var id: OfficeHour { hour }
-    var centerDegrees: Double {
-        (startDegrees + endDegrees) / 2
-    }
-
-    var labelWidth: CGFloat {
-        switch hour {
-        case .matins, .vespers, .compline:
-            0.30
-        default:
-            0.22
-        }
     }
 }
 

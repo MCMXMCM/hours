@@ -95,9 +95,7 @@ struct HomeSettingsView: View {
                 get: { model.officeTradition },
                 set: { tradition in
                     Task {
-                        if await model.changeOfficeTradition(to: tradition) {
-                            WidgetCenter.shared.reloadAllTimelines()
-                        }
+                        _ = await model.changeOfficeTradition(to: tradition)
                     }
                 }
             )) {
@@ -519,10 +517,10 @@ private struct AboutSettingsView: View {
             VStack(spacing: usesLargeLayout ? 24 : 16) {
                 AboutLinkRow(
                     title: "Website",
-                    value: "horarum.com",
+                    value: "horarum.com/about",
                     systemImage: "globe",
                     destination: URL(
-                        string: "https://horarum.com"
+                        string: "https://horarum.com/about"
                     )!,
                     identifier: "about-website",
                     isExpanded: usesLargeLayout

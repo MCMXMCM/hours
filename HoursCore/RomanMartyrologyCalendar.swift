@@ -34,14 +34,10 @@ public enum RomanMartyrologyCalendar {
         "July", "August", "September", "October", "November", "December"
     ]
 
-    /// The ecclesiastical age of the Moon proclaimed in the Martyrology: from
-    /// the epact table of 1900 through 2199 as reviewed, and in other years
-    /// from the Gregorian calendar of epacts, whose table changes with the
-    /// solar equation of 2200.
+    /// The ecclesiastical age of the Moon proclaimed in the Martyrology,
+    /// computed from the Gregorian calendar of epacts (handling bissextile
+    /// leap years, the saltus lunae, and century solar/lunar equations).
     public static func lunarDay(for day: LocalDay) -> Int {
-        if (1900..<2200).contains(day.year) {
-            return gregorianTableLunarDay(for: day)
-        }
         let age = epactCalendarLunarDay(for: day)
         // The calendar of epacts has exceptions this does not model (a
         // golden number of 19 with the epact xix). None falls before 2300;
@@ -80,13 +76,26 @@ public enum RomanMartyrologyCalendar {
     /// Prime of the day before.
     public static func proclaiming(_ text: String, on day: LocalDay) -> String {
         guard awaitsProclamation(text) else { return text }
-        return text
-            .replacingOccurrences(of: latinProclamationToken, with: latinProclamation(for: day))
-            .replacingOccurrences(of: englishProclamationToken, with: englishProclamation(for: day))
-            .replacingOccurrences(
+        var result = text
+        if result.contains(latinProclamationToken) {
+            result = result.replacingOccurrences(
+                of: latinProclamationToken,
+                with: latinProclamation(for: day)
+            )
+        }
+        if result.contains(englishProclamationToken) {
+            result = result.replacingOccurrences(
+                of: englishProclamationToken,
+                with: englishProclamation(for: day)
+            )
+        }
+        if result.contains(englishFormalProclamationToken) {
+            result = result.replacingOccurrences(
                 of: englishFormalProclamationToken,
                 with: englishFormalProclamation(for: day)
             )
+        }
+        return result
     }
 
     /// A stored text where no day is in view, as among the results of a
@@ -121,9 +130,7 @@ public enum RomanMartyrologyCalendar {
 
     public static func materialize(_ office: OfficeDocument) -> OfficeDocument {
         guard office.hour == .prime,
-              let followingDay = LiturgicalOrdoParityValidator.followingDay(
-                after: office.date
-              ) else {
+              let followingDay = office.date.followingDay else {
             return office
         }
         let sections = office.sections.map { section in
@@ -136,7 +143,8 @@ public enum RomanMartyrologyCalendar {
                 rubricEnglish: section.rubricEnglish,
                 latin: proclaiming(section.latin, on: followingDay),
                 english: section.english.map { proclaiming($0, on: followingDay) },
-                chant: section.chant
+                chant: section.chant,
+                ordinary: section.ordinary
             )
         }
         return OfficeDocument(
@@ -152,50 +160,6 @@ public enum RomanMartyrologyCalendar {
             observance: office.observance,
             sections: sections
         )
-    }
-
-    private static func gregorianTableLunarDay(for input: LocalDay) -> Int {
-        let epacts = [29, 10, 21, 2, 13, 24, 5, 16, 27, 8, 19, 30, 11, 22, 3, 14, 25, 6, 17]
-        let goldenNumber = input.year % 19
-        var lunarMonths = [30, 29, 30, 29, 30, 29, 30, 29, 30, 29, 30, 29, 30, 100]
-        lunarMonths[12] = goldenNumber == 18 ? 29 : 30
-        if isLeapYear(input.year), input.month > 2 {
-            lunarMonths[1] = 30
-        }
-        if goldenNumber == 0 || goldenNumber == 8 || goldenNumber == 11 {
-            lunarMonths.insert(30, at: 0)
-        }
-
-        // The bissextile day is counted with February 24, so the Moon's age
-        // is repeated on the 25th and the later days of February follow it.
-        var calculationDay = input.day
-        if isLeapYear(input.year), input.month == 2, input.day >= 25 {
-            calculationDay = input.day - 1
-        }
-        let calculationDate = LocalDay(
-            year: input.year,
-            month: input.month,
-            day: calculationDay
-        )
-        // Zero-based, as the pinned source computes it from Perl localtime
-        // between 1970 and 2037. Its one-based fallback outside that interval
-        // proclaims every day one day too old, so it is not reproduced.
-        let sourceOrdinal = ordinalDay(calculationDate) - 1
-        // After the saltus lunae the last lunation of the nineteenth year has
-        // 29 days, so January 1 of the following first year is its 29th day,
-        // not the 30th which the source's table yields (for example, 2033).
-        if goldenNumber == 0, sourceOrdinal == 0 {
-            return 29
-        }
-
-        var boundary = -epacts[goldenNumber] - 1
-        var index = 0
-        while boundary < sourceOrdinal {
-            boundary += lunarMonths[index]
-            index += 1
-        }
-        boundary -= lunarMonths[index - 1]
-        return sourceOrdinal - boundary
     }
 
     /// The epact of a Gregorian year, the epact * being written 30.

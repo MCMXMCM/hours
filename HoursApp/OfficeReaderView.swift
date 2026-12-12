@@ -1046,7 +1046,9 @@ private struct OfficeReaderPage: View {
             textCharactersPerLine: OfficeReaderBlockBuilder.charactersPerLine(
                 columnWidth: columnWidth,
                 pointSize: font.pointSize
-            )
+            ),
+            showsScores: showsScores,
+            usesEnglishText: !isLatin
         )
     }
 
@@ -1875,14 +1877,17 @@ nonisolated enum OfficeReaderBlockBuilder {
         of sections: [OfficeSection],
         scoreHeights: [String: CGFloat],
         textLineHeight: CGFloat,
-        textCharactersPerLine: CGFloat
+        textCharactersPerLine: CGFloat,
+        showsScores: Bool = true,
+        usesEnglishText: Bool = false
     ) -> [CGFloat] {
         sections.map { section in
+            let text = usesEnglishText ? (section.english ?? section.latin) : section.latin
             let lines = (
-                CGFloat(section.latin.count) / max(1, textCharactersPerLine)
+                CGFloat(text.count) / max(1, textCharactersPerLine)
             ).rounded(.up)
             let textHeight = max(1, lines) * textLineHeight
-            guard let chant = section.chant else { return textHeight }
+            guard showsScores, let chant = section.chant else { return textHeight }
             let scoreHeight = scoreHeights[chant.id] ?? unpreparedScoreHeight
             // A greeting that clergy say otherwise is set as text, in place
             // of its score, when a priest or deacon is present.
@@ -2040,7 +2045,20 @@ nonisolated enum OfficeReaderSectionBuilder {
         let sections = settingEnglishOfSungParts(
             in: OfficePrayerText.markingWhatAllSay(in: OfficePrayerText.writingOutSungLayForms(in: arranged))
         )
-        return showsScores ? sections : writingOutSungWords(in: sections)
+        return markingRespondsPlainly(in: showsScores ? sections : writingOutSungWords(in: sections))
+    }
+
+    /// The mark of a short responsory's first respond, ℟. br., is set as ℟.
+    /// (`OfficeSection.withoutBreveMarks`), last of all: what arranges an
+    /// Hour, and what writes out its words where the chant is not shown,
+    /// reads the mark as the edition prints it.
+    private static func markingRespondsPlainly(in sections: [OfficeSection]) -> [OfficeSection] {
+        sections.map { section in
+            let latin = OfficeSection.withoutBreveMarks(section.latin)
+            let english = section.english.map(OfficeSection.withoutBreveMarks)
+            guard latin != section.latin || english != section.english else { return section }
+            return section.with(latin: latin, english: english)
+        }
     }
 
     private static func arrangedSections(
@@ -2927,9 +2945,12 @@ nonisolated enum OfficeReaderSectionBuilder {
                    let paragraphIndex,
                    let englishParagraphs,
                    chantsCoveringText.contains(chant.id) {
-                    english = presentationTranslation(
-                        from: englishParagraphs[paragraphIndex]
-                    )
+                    // A single lesson score can cover both an attribution and the reading.
+                    let indices = chants.count == 1 && text.title.range(of: #"^Lectio [1-9]$"#, options: .regularExpression) != nil
+                        ? matchedParagraphs[0] : [paragraphIndex]
+                    english = indices.compactMap {
+                        presentationTranslation(from: englishParagraphs[$0])
+                    }.joined(separator: "\n\n")
                 } else {
                     english = chant.english
                 }
@@ -3372,9 +3393,7 @@ nonisolated enum OfficeReaderSectionBuilder {
     ) -> String? {
         guard let gabc = chant.chant?.gabc else { return nil }
         let body = gabc.components(separatedBy: "%%").dropFirst().joined(separator: "%%")
-        let scoredWords = normalizedLatinWords(
-            body.isEmpty ? gabc : body
-        )
+        let scoredWords = normalizedScoreWords(body.isEmpty ? gabc : body)
         guard scoredWords.count >= 4 else { return nil }
 
         var best: (id: String, run: Int)?
@@ -3395,7 +3414,7 @@ nonisolated enum OfficeReaderSectionBuilder {
     private static func scoredWords(in section: OfficeSection) -> [String] {
         guard let gabc = section.chant?.gabc else { return [] }
         let body = gabc.components(separatedBy: "%%").dropFirst().joined(separator: "%%")
-        return normalizedLatinWords(body.isEmpty ? gabc : body)
+        return normalizedScoreWords(body.isEmpty ? gabc : body)
     }
 
     private static func score(
@@ -3424,13 +3443,15 @@ nonisolated enum OfficeReaderSectionBuilder {
             && Double(sharedRun) / Double(paragraphWords.count) >= 0.7
     }
 
+    // Parentheses in prose enclose spoken words. Strip only GABC notation.
+    private static func normalizedScoreWords(_ value: String) -> [String] {
+        normalizedLatinWords(value.replacingOccurrences(
+            of: #"\([^)]*\)"#, with: "", options: .regularExpression
+        ))
+    }
+
     private static func normalizedLatinWords(_ value: String) -> [String] {
         value
-            .replacingOccurrences(
-                of: #"\([^)]*\)"#,
-                with: "",
-                options: .regularExpression
-            )
             // GABC emphasis may divide a single word, as in *tu*(k)um.
             // Remove its inline markers instead of treating them as word
             // boundaries, while the surrounding whitespace still separates
@@ -3546,7 +3567,7 @@ private extension OfficeSection {
         latin: String? = nil,
         english: String?? = nil
     ) -> OfficeSection {
-        OfficeSection(
+        var copy = OfficeSection(
             id: id ?? self.id,
             kind: kind,
             title: title ?? self.title,
@@ -3555,8 +3576,11 @@ private extension OfficeSection {
             rubricEnglish: rubricEnglish ?? (rubric == .some(nil) ? nil : self.rubricEnglish),
             latin: latin ?? self.latin,
             english: english ?? self.english,
-            chant: chant
+            chant: chant,
+            ordinary: ordinary
         )
+        copy.isSaidByAll = isSaidByAll
+        return copy
     }
 }
 
@@ -3975,12 +3999,26 @@ nonisolated enum PsalmTextFormatter {
             return nil
         }
         let prefix = trimmed[..<separator]
+        return parsedScriptureVerseNumber(from: prefix)
+    }
+
+    private nonisolated static func parsedScriptureVerseNumber(
+        from prefix: Substring
+    ) -> Int? {
         let parts = prefix.split(separator: ":", omittingEmptySubsequences: false)
         guard parts.count == 2,
-              parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isNumber) }) else {
+              !parts[0].isEmpty,
+              parts[0].allSatisfy(\.isNumber) else {
             return nil
         }
-        return Int(parts[1])
+        var versePart = parts[1]
+        if let last = versePart.last, last.isASCII, last.isLowercase {
+            versePart = versePart.dropLast()
+        }
+        guard !versePart.isEmpty, versePart.allSatisfy(\.isNumber) else {
+            return nil
+        }
+        return Int(versePart)
     }
 
     private static func paragraphs(in value: String) -> [String] {
@@ -4090,11 +4128,10 @@ nonisolated enum PsalmTextFormatter {
             )
         }
 
-        // A reference is two numbers and the one colon between them: empty
-        // pieces are kept, so that "76::15" and "76:15:" are not references.
-        let scriptureParts = prefix.split(separator: ":", omittingEmptySubsequences: false)
-        if scriptureParts.count == 2,
-           scriptureParts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isNumber) }) {
+        // A reference is two numbers and the one colon between them, with an
+        // optional lowercase part suffix (e.g. "87:6a"): empty pieces are kept,
+        // so that "76::15" and "76:15:" are not references.
+        if parsedScriptureVerseNumber(from: prefix) != nil {
             return VersePrefix(
                 text: remainder,
                 explicitNumber: nil,

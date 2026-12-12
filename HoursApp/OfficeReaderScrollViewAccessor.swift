@@ -19,6 +19,11 @@ struct OfficeReaderScrollViewAccessor: UIViewRepresentable {
     }
 
     final class ResolverView: UIView {
+        // Avoid the synthesized isolated-deinit runtime crash on iOS 26.2.
+        // https://github.com/swiftlang/swift/issues/88036
+        // The reader's lazy stack releases these as it scrolls.
+        nonisolated deinit {}
+
         var onResolve: ((UIScrollView, UIView) -> Void)?
 
         override func didMoveToWindow() {

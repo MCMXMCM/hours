@@ -317,6 +317,16 @@ final class AppModel {
         office?.format == .legacyReconstructed
     }
 
+    /// Where each day stands in the corpus's list. A corpus that listed a
+    /// date twice would otherwise end the app as it starts; the first
+    /// listing is kept, as a search of the list finds it.
+    static func dayIndices(of days: [LiturgicalDay]) -> [LocalDay: Int] {
+        Dictionary(
+            days.enumerated().map { ($0.element.date, $0.offset) },
+            uniquingKeysWith: { first, _ in first }
+        )
+    }
+
     /// Load the complete replacement before changing the user's selected tradition.
     /// A missing or invalid pack leaves the current office and preference intact.
     @discardableResult
@@ -350,7 +360,7 @@ final class AppModel {
             missal = nil
             repository = replacement
             availableDays = days
-            availableDayIndices = Dictionary(uniqueKeysWithValues: days.enumerated().map { ($0.element.date, $0.offset) })
+            availableDayIndices = Self.dayIndices(of: days)
             officeTradition = tradition
             selectedDay = newDay
             office = newOffice
@@ -443,11 +453,7 @@ final class AppModel {
                 throw ContentRepositoryError.databaseUnavailable("The bundled base corpus is empty.")
             }
             availableDays = days
-            availableDayIndices = Dictionary(
-                uniqueKeysWithValues: days.enumerated().map {
-                    ($0.element.date, $0.offset)
-                }
-            )
+            availableDayIndices = Self.dayIndices(of: days)
             didUpdateCalendarSnapshot = await publishCalendarSnapshot(
                 days: days,
                 repository: repository,
@@ -464,7 +470,7 @@ final class AppModel {
             // An Hour left open is opened again where the corpus has its
             // day; a Mass left open is left to the Missal.
             if let readerSession, let hour = readerSession.hour,
-               days.contains(where: { $0.date == readerSession.day }) {
+               availableDayIndices[readerSession.day] != nil {
                 selectedHour = hour
                 initialHour = hour
                 initialDay = readerSession.day
@@ -482,7 +488,7 @@ final class AppModel {
                 initialHour = selectedHour
                 initialDay = currentDay
             }
-            let initial = days.first(where: { $0.date == initialDay }) ?? fallback
+            let initial = availableDayIndices[initialDay].map { availableDays[$0] } ?? fallback
             selectedCivilDate = initial.date.date ?? Date()
             await select(day: initial.date, hour: initialHour)
             hasCompletedStartup = selectedDay != nil && office != nil
@@ -492,6 +498,10 @@ final class AppModel {
             errorMessage = error.localizedDescription
         }
         return didUpdateCalendarSnapshot
+    }
+
+    func dayIndex(for day: LocalDay) -> Int? {
+        availableDayIndices[day]
     }
 
     func refreshAfterBecomingActive() async {
@@ -866,7 +876,11 @@ final class AppModel {
         }
         isLoadingMass = true
         massErrorMessage = nil
-        defer { isLoadingMass = false }
+        defer {
+            if isCurrent() {
+                isLoadingMass = false
+            }
+        }
         do {
             let missal = try loadedMissal()
             let listings = try await missal.masses(on: session.day)
@@ -1087,6 +1101,8 @@ final class AppModel {
             guard generation == selectionGeneration else { return }
             selectedDay = payload.day
             office = payload.office
+        } catch is CancellationError {
+            // Do not clear the currently displayed office or surface an error on cancellation.
         } catch {
             guard generation == selectionGeneration else { return }
             if selectedDay?.date != day {

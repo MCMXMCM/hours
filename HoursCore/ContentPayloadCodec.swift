@@ -9,7 +9,9 @@ enum ContentPayloadCodec {
               payload.prefix(magic.count) == magic else {
             return payload
         }
-        let expectedByteCount = payload[4..<8].reduce(0) {
+        // Read relative to the payload's start: a slice of Data keeps its
+        // parent's indices, and absolute ones would trap.
+        let expectedByteCount = payload.dropFirst(4).prefix(4).reduce(0) {
             ($0 << 8) | Int($1)
         }
         do {

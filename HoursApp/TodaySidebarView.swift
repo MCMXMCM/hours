@@ -867,9 +867,7 @@ struct TodaySidebarView: View {
             model.selectedCivilDate,
             calendar: .hoursGregorian
         )
-        guard let index = model.availableDays.firstIndex(
-            where: { $0.date == selected }
-        ) else { return }
+        guard let index = model.dayIndex(for: selected) else { return }
         tour.receive(
             .calendarClosed(
                 canSwipePrevious: index > model.availableDays.startIndex,

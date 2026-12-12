@@ -297,10 +297,11 @@ private struct ChantGuideLessonView: View {
 
     private func updateTarget(_ document: ChantGuideDocument, reason: ChantGuideViewport.Reason) {
         guard scenePhase == .active else { return }
-        let exampleFrames = Dictionary(uniqueKeysWithValues: section.blocks.compactMap { block -> (String, CGRect)? in
+        // An example placed twice in a lesson keeps its first place.
+        let exampleFrames = Dictionary(section.blocks.compactMap { block -> (String, CGRect)? in
             guard let id = block.exampleID, let frame = frames[block.id] else { return nil }
             return (id, frame)
-        })
+        }, uniquingKeysWith: { first, _ in first })
         let target = ChantGuideViewport.target(
             frames: exampleFrames,
             viewport: readingViewport,

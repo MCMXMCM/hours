@@ -165,6 +165,12 @@ enum SharedContentDatabase {
     }
 
     private static func result(_ data: Data, in context: OpaquePointer?) {
+        if data.isEmpty {
+            var empty: UInt8 = 0
+            sqlite3_result_blob(context, &empty, 0,
+                unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+            return
+        }
         data.withUnsafeBytes { buffer in
             sqlite3_result_blob(context, buffer.baseAddress, Int32(buffer.count),
                 unsafeBitCast(-1, to: sqlite3_destructor_type.self))
@@ -241,7 +247,13 @@ private final class SharedSectionPage: NSObject {
                 guard textID >= 1, scoreID >= 0, scoreID < SharedContentDatabase.scoreRadix else {
                     throw SharedContentDatabase.invalid("Invalid section in page \(page).")
                 }
-                sections.append(textID * SharedContentDatabase.scoreRadix + scoreID)
+                // Checked: these run inside SQLite's callbacks, where an
+                // overflow would end the app rather than fail the query.
+                let (shifted, overflowed) = textID.multipliedReportingOverflow(by: SharedContentDatabase.scoreRadix)
+                guard !overflowed else {
+                    throw SharedContentDatabase.invalid("Invalid section in page \(page).")
+                }
+                sections.append(shifted + scoreID)
             }
             starts.append(sections.count)
         }
@@ -263,7 +275,7 @@ private final class SharedContentResolver {
 
     init(url: URL, identity: String, shapes: [Int64: [String]]) throws {
         var database: OpaquePointer?
-        let result = sqlite3_open_v2(url.path, &database, SQLITE_OPEN_READONLY, nil)
+        let result = ImmutableSQLiteDatabase.open(url, &database)
         guard result == SQLITE_OK, let database else {
             if let database { sqlite3_close(database) }
             throw SharedContentDatabase.invalid("The shared office catalog is missing or cannot be opened.")
@@ -384,7 +396,9 @@ private final class SharedContentResolver {
         var text = "["
         for (index, gap) in (arrays.first ?? []).enumerated() {
             guard gap >= 1 else { throw SharedContentDatabase.invalid("Invalid identifier list.") }
-            previous += gap
+            let (next, overflowed) = previous.addingReportingOverflow(gap)
+            guard !overflowed else { throw SharedContentDatabase.invalid("Invalid identifier list.") }
+            previous = next
             if index > 0 { text.append(",") }
             text.append(String(previous))
         }
@@ -424,7 +438,9 @@ private final class SharedContentResolver {
             case UInt8(ascii: "0")...UInt8(ascii: "9"):
                 let (product, overflowed) = number.multipliedReportingOverflow(by: 10)
                 guard !overflowed else { throw SharedContentDatabase.invalid("Invalid integer array.") }
-                number = product + Int64(byte - UInt8(ascii: "0"))
+                let (sum, sumOverflowed) = product.addingReportingOverflow(Int64(byte - UInt8(ascii: "0")))
+                guard !sumOverflowed else { throw SharedContentDatabase.invalid("Invalid integer array.") }
+                number = sum
                 hasDigits = true
             case UInt8(ascii: " "), UInt8(ascii: "\n"), UInt8(ascii: "\t"), UInt8(ascii: "\r"):
                 try finishNumber()

@@ -102,7 +102,10 @@ function prepare(
     sections,
     scores,
     scoreSignature: hasher.finalize(),
-    outlineEntries: OfficeReaderOutlineBuilder.entries(sections),
+    outlineEntries: OfficeReaderOutlineBuilder.entries(
+      sections,
+      office.format === "missal" ? office.sections : undefined,
+    ),
   };
 }
 

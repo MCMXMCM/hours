@@ -42,7 +42,7 @@ license solely because a project or edition was consulted.
   scores generated with Chant Tools, and the Lauds notated transcriptions, are
   under the Unlicense; the Roman 1954 edition's own chant from Divinum Officium
   is under its MIT license. Under GPL-3.0-only, the Roman 1960 corpus contains
-  1,730 Nocturnale Romanum and 16 Vesperale Romanum transcriptions, and the
+  1,727 Nocturnale Romanum and 16 Vesperale Romanum transcriptions, and the
   Roman 1954 corpus 1,347 Nocturnale Romanum, 17 Vesperale Romanum and 2
   Antiphonale Romanum transcriptions. Their exact editable GABC, provenance
   manifests, modification notices, and license are included under `Content`,

@@ -134,6 +134,7 @@ export class MissalSearch {
   private readonly titleCache = new Map<number, StoredMassTitles>();
   /** Every part of the Mass: read on the first search, and kept. */
   private partIndex: MassPartIndex | null = null;
+  private hasKyrialeCached: boolean | null = null;
 
   private constructor(
     database: SearchDatabase,
@@ -210,6 +211,11 @@ export class MissalSearch {
     }
     const titleMatches = new Map<number, boolean>();
     const grouped = new Map<string, MassUsageContext>();
+    const dayRows: {
+      date: ReturnType<typeof LocalDays.make>;
+      ids: number[];
+    }[] = [];
+    const unreadIDs = new Set<number>();
     for (const segment of this.segments(usageRange)) {
       const sql =
         segment.stored === null
@@ -234,57 +240,64 @@ export class MissalSearch {
           segment.servedYear === null
             ? stored
             : LocalDays.make(segment.servedYear, stored.month, stored.day);
-        const isOfficeDay = officeDays.has(LocalDays.description(date));
-        (ids as number[]).forEach((id, index) => {
-          const titles = this.titles(id);
-          let matched = titleMatches.get(id);
-          if (matched === undefined) {
-            matched = matchesOfficeTitle(
-              titles.titleLatin,
-              titles.titleEnglish,
-              query,
-              language,
-            );
-            titleMatches.set(id, matched);
-          }
-          if (!matched && !isOfficeDay) return;
-          const key = massKey(titles);
-          const existing = grouped.get(key);
-          if (existing === undefined) {
-            grouped.set(key, {
-              firstDate: date,
-              lastDate: date,
-              index,
-              titleLatin: titles.titleLatin,
-              titleEnglish: titles.titleEnglish,
-              label: titles.label,
-              labelEnglish: titles.labelEnglish,
-              occurrenceCount: 1,
-            });
-            return;
-          }
-          // The Mass is named as its first occurrence is, which is the one
-          // opened.
-          const isEarlier = LocalDays.isBefore(date, existing.firstDate);
-          grouped.set(key, {
-            ...existing,
-            ...(isEarlier
-              ? {
-                  firstDate: date,
-                  index,
-                  titleLatin: titles.titleLatin,
-                  titleEnglish: titles.titleEnglish,
-                  label: titles.label,
-                  labelEnglish: titles.labelEnglish,
-                }
-              : {}),
-            lastDate: LocalDays.isBefore(existing.lastDate, date)
-              ? date
-              : existing.lastDate,
-            occurrenceCount: existing.occurrenceCount + 1,
-          });
-        });
+        dayRows.push({ date, ids: ids as number[] });
+        for (const id of ids as number[]) {
+          if (!this.titleCache.has(id)) unreadIDs.add(id);
+        }
       }
+    }
+    this.loadTitles(unreadIDs);
+    for (const { date, ids } of dayRows) {
+      const isOfficeDay = officeDays.has(LocalDays.description(date));
+      ids.forEach((id, index) => {
+        const titles = this.titles(id);
+        let matched = titleMatches.get(id);
+        if (matched === undefined) {
+          matched = matchesOfficeTitle(
+            titles.titleLatin,
+            titles.titleEnglish,
+            query,
+            language,
+          );
+          titleMatches.set(id, matched);
+        }
+        if (!matched && !isOfficeDay) return;
+        const key = massKey(titles);
+        const existing = grouped.get(key);
+        if (existing === undefined) {
+          grouped.set(key, {
+            firstDate: date,
+            lastDate: date,
+            index,
+            titleLatin: titles.titleLatin,
+            titleEnglish: titles.titleEnglish,
+            label: titles.label,
+            labelEnglish: titles.labelEnglish,
+            occurrenceCount: 1,
+          });
+          return;
+        }
+        // The Mass is named as its first occurrence is, which is the one
+        // opened.
+        const isEarlier = LocalDays.isBefore(date, existing.firstDate);
+        grouped.set(key, {
+          ...existing,
+          ...(isEarlier
+            ? {
+                firstDate: date,
+                index,
+                titleLatin: titles.titleLatin,
+                titleEnglish: titles.titleEnglish,
+                label: titles.label,
+                labelEnglish: titles.labelEnglish,
+              }
+            : {}),
+          lastDate: LocalDays.isBefore(existing.lastDate, date)
+            ? date
+            : existing.lastDate,
+          occurrenceCount: existing.occurrenceCount + 1,
+        });
+      });
     }
     return [...grouped.values()]
       .sort((left, right) =>
@@ -337,23 +350,33 @@ export class MissalSearch {
     if (entry === null)
       throw invalidContent(`Search resource ${id} is missing.`);
     const missalScores = new Map<number, ChantScore>();
-    for (const scoreID of entry.scoreIDs) {
-      const rows = this.database.rows(
-        "SELECT payload FROM missal_scores WHERE id = ?",
-        [scoreID],
-      );
-      const payload = rows.length === 0 ? null : text(rows[0][0]);
-      if (payload === null) {
+    const uniqueScoreIDs = [...new Set(entry.scoreIDs)];
+    for (let start = 0; start < uniqueScoreIDs.length; start += 500) {
+      const batch = uniqueScoreIDs.slice(start, start + 500);
+      const placeholders = batch.map(() => "?").join(",");
+      for (const row of this.database.rows(
+        `SELECT id, payload FROM missal_scores WHERE id IN (${placeholders})`,
+        batch,
+      )) {
+        const scoreID = Number(row[0]);
+        const payload = text(row[1]);
+        if (payload === null) {
+          throw invalidContent(`A chant of the Missal is missing.`);
+        }
+        missalScores.set(
+          scoreID,
+          chantScore(
+            decodedStoredChantScore(
+              parsed(payload, "A chant of the Missal is malformed."),
+            ),
+          ),
+        );
+      }
+    }
+    for (const scoreID of uniqueScoreIDs) {
+      if (!missalScores.has(scoreID)) {
         throw invalidContent(`A chant of the Missal is missing.`);
       }
-      missalScores.set(
-        scoreID,
-        chantScore(
-          decodedStoredChantScore(
-            parsed(payload, "A chant of the Missal is malformed."),
-          ),
-        ),
-      );
     }
     let scores: ChantScore[];
     const notes: Record<string, string> = {};
@@ -434,6 +457,7 @@ export class MissalSearch {
       }
     }
     if (scoresByMass.size === 0) return [];
+    this.loadTitles(scoresByMass.keys());
     const grouped = new Map<string, MassUsageContext>();
     for (const segment of this.segments(usageRange)) {
       const sql =
@@ -538,11 +562,11 @@ export class MissalSearch {
   }
 
   private hasKyriale(): boolean {
-    return (
+    this.hasKyrialeCached ??=
       this.database.rows(
         "SELECT 1 FROM sqlite_master WHERE name = 'kyriale_settings'",
-      ).length > 0
-    );
+      ).length > 0;
+    return this.hasKyrialeCached;
   }
 
   /** `loadedPartIndex()`: every part of the Mass, read on the first search. */
@@ -664,6 +688,44 @@ export class MissalSearch {
             ];
       })
       .sort((left, right) => (left.servedYear ?? 0) - (right.servedYear ?? 0));
+  }
+
+  private loadTitles(ids: Iterable<number>): void {
+    const unread: number[] = [];
+    const seen = new Set<number>();
+    for (const id of ids) {
+      if (!this.titleCache.has(id) && !seen.has(id)) {
+        seen.add(id);
+        unread.push(id);
+      }
+    }
+    for (let start = 0; start < unread.length; start += 500) {
+      const batch = unread.slice(start, start + 500);
+      const placeholders = batch.map(() => "?").join(",");
+      for (const row of this.database.rows(
+        `SELECT id, payload FROM missal_masses WHERE id IN (${placeholders})`,
+        batch,
+      )) {
+        const id = Number(row[0]);
+        const payload = text(row[1]);
+        if (payload === null)
+          throw invalidContent(`The Missal has no Mass ${id}.`);
+        const value = parsed(payload, `The Mass ${id} is malformed.`) as Record<
+          string,
+          unknown
+        > | null;
+        const titleLatin = optionalString(value?.titleLatin);
+        if (titleLatin === null) {
+          throw invalidContent(`The Mass ${id} has no title.`);
+        }
+        this.titleCache.set(id, {
+          titleLatin,
+          titleEnglish: optionalString(value?.titleEnglish),
+          label: optionalString(value?.label),
+          labelEnglish: optionalString(value?.labelEnglish),
+        });
+      }
+    }
   }
 
   private titles(id: number): StoredMassTitles {

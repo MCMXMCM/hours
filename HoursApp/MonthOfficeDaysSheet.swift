@@ -444,6 +444,30 @@ enum MonthOfficeDays {
         // a perennial corpus offers the days of some two hundred and sixty
         // years, too many to turn into dates each time a month is drawn.
         let month = LocalDay(selection, calendar: calendar)
-        return days.filter { $0.date.year == month.year && $0.date.month == month.month }
+        guard days.count >= 64,
+              let first = days.first,
+              let last = days.last,
+              first.date <= last.date else {
+            return days.filter { $0.date.year == month.year && $0.date.month == month.month }
+        }
+        let target = (month.year, month.month)
+        var low = days.startIndex
+        var high = days.endIndex
+        while low < high {
+            let mid = low + (high - low) / 2
+            let candidate = (days[mid].date.year, days[mid].date.month)
+            if candidate < target {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+        var end = low
+        while end < days.endIndex,
+              days[end].date.year == month.year,
+              days[end].date.month == month.month {
+            end += 1
+        }
+        return Array(days[low..<end])
     }
 }

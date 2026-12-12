@@ -155,7 +155,7 @@ nonisolated extension OfficeReaderSectionBuilder {
                 stanzas.append(Array(values[start..<(start + count)]))
                 start += count
             }
-        } else if counts.count > 1, values.count % counts.count == 0 {
+        } else if counts.count > 1, !values.isEmpty, values.count % counts.count == 0 {
             let size = values.count / counts.count
             stanzas = stride(from: 0, to: values.count, by: size).map { Array(values[$0..<($0 + size)]) }
         } else {
@@ -449,7 +449,7 @@ nonisolated enum OfficeHeadingTranslation {
     ]
 }
 
-private extension OfficeSection {
+extension OfficeSection {
     /// A copy with other words, all else kept.
     nonisolated func with(latin: String, english: String?) -> OfficeSection {
         var copy = OfficeSection(

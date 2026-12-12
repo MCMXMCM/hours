@@ -17,8 +17,8 @@ import { OfficeHours, officeHours } from "@/core/models.ts";
 const contacts = [
   {
     title: "Website",
-    value: "horarum.com",
-    href: "https://horarum.com",
+    value: "horarum.com/about",
+    href: "https://horarum.com/about",
     icon: Globe,
   },
   {

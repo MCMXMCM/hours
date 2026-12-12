@@ -133,6 +133,9 @@ export class AppModel {
 
     const opening = launch(preferences, now(), pathname);
     this.readerSession = opening.readerSession;
+    const hasLanguagePreference =
+      preferences.has(preferenceKeys.showsLatin) ||
+      preferences.has(preferenceKeys.showsEnglish);
 
     this.store = new Store<AppState>({
       coverage: null,
@@ -148,7 +151,8 @@ export class AppModel {
         opening.automaticallySelectsCurrentOffice,
       isReaderSessionActive: this.readerSession !== null,
       selectedCivilDate: LocalDays.fromDate(now()),
-      showsEnglish: preferences.bool(preferenceKeys.showsEnglish),
+      showsEnglish:
+        !hasLanguagePreference || preferences.bool(preferenceKeys.showsEnglish),
       // The Latin is shown unless the English is shown alone.
       showsLatin:
         !preferences.has(preferenceKeys.showsLatin) ||
@@ -496,10 +500,16 @@ export class AppModel {
     });
     this.selectionGeneration += 1;
     const generation = this.selectionGeneration;
-    const day = state.selectedDay?.date ?? state.selectedCivilDate;
+    const requestedDay = state.selectedDay?.date ?? state.selectedCivilDate;
     const hour = state.selectedHour;
     try {
       const coverage = await this.corpus.coverage(tradition);
+      const day =
+        LocalDays.compare(requestedDay, coverage.start) < 0
+          ? coverage.start
+          : LocalDays.compare(requestedDay, coverage.end) > 0
+            ? coverage.end
+            : requestedDay;
       const [newDay, newOffice] = await Promise.all([
         this.corpus.day(tradition, day),
         this.corpus.office(tradition, day, hour),
@@ -511,6 +521,7 @@ export class AppModel {
         coverage,
         officeTradition: tradition,
         selectedDay: newDay,
+        selectedCivilDate: day,
         office: newOffice,
         errorMessage: null,
       });

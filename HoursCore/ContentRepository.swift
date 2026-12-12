@@ -587,6 +587,7 @@ public actor SQLiteContentRepository: ContentRepository {
     private var readStoredDays: [LiturgicalDay]?
     private var recipeHeaderCache: [Int64: StoredRecipeHeader] = [:]
     private var recipeHeaderInsertionOrder: [Int64] = []
+    private var recipeHeaderInsertionHead = 0
     private var recipeHeaderCacheHitCount = 0
     /// Whether the corpus gives each recipe's observance as plain columns
     /// (the bundled form does, as `recipe_titles`). A search of office
@@ -610,7 +611,7 @@ public actor SQLiteContentRepository: ContentRepository {
         readsRecipeTitles: Bool
     ) throws {
         var database: OpaquePointer?
-        let result = sqlite3_open_v2(databaseURL.path, &database, SQLITE_OPEN_READONLY, nil)
+        let result = ImmutableSQLiteDatabase.open(databaseURL, &database)
         guard result == SQLITE_OK, let database else {
             let message = database.flatMap { sqlite3_errmsg($0) }.map(String.init(cString:))
                 ?? "SQLite returned \(result)."
@@ -1493,7 +1494,7 @@ public actor SQLiteContentRepository: ContentRepository {
             .filter { $0.hour == .prime }
             .map(\.firstDate)
             .min()
-            .flatMap(LiturgicalOrdoParityValidator.followingDay(after:))
+            .flatMap(\.followingDay)
         let resource = stored.proclaiming(on: proclaimedDay)
         return LiturgicalSearchResult(
             id: id,
@@ -2005,7 +2006,9 @@ public actor SQLiteContentRepository: ContentRepository {
             }
             return score(left) < score(right)
         } ?? body
-        let collapsed = selected.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        // A short responsory's first respond is marked as the reader marks it.
+        let collapsed = OfficeSection.withoutBreveMarks(selected)
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard collapsed.count > 240 else { return collapsed }
         return String(collapsed.prefix(239)) + "…"
     }
@@ -2164,10 +2167,15 @@ public actor SQLiteContentRepository: ContentRepository {
         recipeHeaderCache[id] = header
         recipeHeaderInsertionOrder.append(id)
 
-        if recipeHeaderInsertionOrder.count
+        if recipeHeaderInsertionOrder.count - recipeHeaderInsertionHead
             > Self.recipeHeaderCacheLimit {
-            let evictedID = recipeHeaderInsertionOrder.removeFirst()
+            let evictedID = recipeHeaderInsertionOrder[recipeHeaderInsertionHead]
+            recipeHeaderInsertionHead += 1
             recipeHeaderCache.removeValue(forKey: evictedID)
+            if recipeHeaderInsertionHead >= Self.recipeHeaderCacheLimit {
+                recipeHeaderInsertionOrder.removeFirst(recipeHeaderInsertionHead)
+                recipeHeaderInsertionHead = 0
+            }
         }
         return header
     }
@@ -2243,34 +2251,6 @@ public actor SQLiteContentRepository: ContentRepository {
             )
         }
         return result
-    }
-
-    private func query(sql: String, bindings: [String]) throws -> [Data] {
-        let database = connection.pointer
-        var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK,
-              let statement else {
-            throw ContentRepositoryError.databaseUnavailable(String(cString: sqlite3_errmsg(database)))
-        }
-        defer { sqlite3_finalize(statement) }
-
-        try bind(bindings, to: statement)
-
-        var rows: [Data] = []
-        while true {
-            let result = sqlite3_step(statement)
-            if result == SQLITE_DONE {
-                break
-            }
-            guard result == SQLITE_ROW else {
-                throw ContentRepositoryError.databaseUnavailable(String(cString: sqlite3_errmsg(database)))
-            }
-            guard let bytes = sqlite3_column_blob(statement, 0) else {
-                throw ContentRepositoryError.invalidContent("A content row has a null payload.")
-            }
-            rows.append(Data(bytes: bytes, count: Int(sqlite3_column_bytes(statement, 0))))
-        }
-        return rows
     }
 
     private func queryInteger(sql: String, binding: Int64) throws -> [Data] {

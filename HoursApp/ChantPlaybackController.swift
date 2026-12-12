@@ -122,7 +122,10 @@ final class ChantPlaybackController {
         scholaPitch.semitoneOffset + chantRegister.octaveOffset
     }
 
-    private let audioPlayer = ChantAudioPlayer()
+    /// Made anew when the media services reset, as Apple asks of every
+    /// audio object the reset leaves behind.
+    @ObservationIgnored
+    private var audioPlayer = ChantAudioPlayer()
     private let lifecycleObservers = AudioLifecycleObserverBag()
     @ObservationIgnored
     private let userDefaults: UserDefaults
@@ -493,6 +496,24 @@ final class ChantPlaybackController {
                 }
             }
         )
+        // A change of the output's rate or channels (AirPods, a car, a
+        // display) stops the engine without a word to the player: playing
+        // stops, its completions never come, and the graph keeps the old
+        // format. It is set up again for the next note.
+        lifecycleObservers.tokens.append(
+            center.addObserver(
+                forName: .AVAudioEngineConfigurationChange,
+                object: nil,
+                queue: .main
+            ) { [weak self] notification in
+                guard let engine = notification.object as AnyObject? else { return }
+                let changed = ObjectIdentifier(engine)
+                Task { @MainActor in
+                    guard let self, self.audioPlayer.owns(engine: changed) else { return }
+                    self.invalidateEngineConfiguration()
+                }
+            }
+        )
         lifecycleObservers.tokens.append(
             center.addObserver(
                 forName: AVAudioSession.mediaServicesWereResetNotification,
@@ -502,6 +523,8 @@ final class ChantPlaybackController {
                 Task { @MainActor in
                     guard let self else { return }
                     self.invalidateEngineConfiguration()
+                    // The engine the reset left behind is not used again.
+                    self.audioPlayer = ChantAudioPlayer()
                 }
             }
         )
@@ -597,7 +620,7 @@ private nonisolated final class ChantAudioPlayer: @unchecked Sendable {
                             completion(position)
                         }
                     }
-                    player.play()
+                    try startPlayer()
                     outputFade?.setAudible(true)
                     continuation.resume()
                 } catch {
@@ -638,6 +661,13 @@ private nonisolated final class ChantAudioPlayer: @unchecked Sendable {
 
     func stop() {
         queue.async(qos: .default, flags: .enforceQoS) { [self] in
+            // An engine never configured has nothing to silence. Home stops
+            // the guide as it first opens, and that must not reach the audio
+            // hardware before anything has been played.
+            guard isEngineConfigured else {
+                clearRenderers()
+                return
+            }
             // AVAudioPlayerNode.stop() synchronously unschedules buffers and
             // can invert priority with its user-interactive render thread.
             // The next start interrupts this paused buffer queue instead.
@@ -801,19 +831,23 @@ private nonisolated final class ChantAudioPlayer: @unchecked Sendable {
         guard !isEngineConfigured else { return }
 
         let outputFormat = engine.outputNode.outputFormat(forBus: 0)
+        // The guide is rendered in stereo at the hardware's rate, whatever
+        // its channels: the main mixer sets it to a mono route or to the
+        // many channels of HDMI or a USB interface, for which a standard
+        // format cannot be made, and the reverb is never asked to run mono.
         guard outputFormat.sampleRate > 0,
               outputFormat.channelCount > 0,
               let deviceFormat = AVAudioFormat(
                 standardFormatWithSampleRate: outputFormat.sampleRate,
-                channels: outputFormat.channelCount
+                channels: 2
               ) else {
             throw CantorGuideAudioError.outputUnavailable
         }
 
         format = deviceFormat
-        engine.connect(player, to: guideReverb, format: format)
-        engine.connect(guideReverb, to: outputGate, format: format)
-        engine.connect(outputGate, to: engine.mainMixerNode, format: format)
+        try engine.connectReportingFailure(player, to: guideReverb, format: format)
+        try engine.connectReportingFailure(guideReverb, to: outputGate, format: format)
+        try engine.connectReportingFailure(outputGate, to: engine.mainMixerNode, format: format)
         let fade = ChantPlaybackFade(sampleRate: format.sampleRate)
         try fade.attach(to: outputGate.audioUnit)
         outputFade = fade
@@ -825,6 +859,47 @@ private nonisolated final class ChantAudioPlayer: @unchecked Sendable {
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playback, mode: .default)
         try session.setActive(true)
+    }
+
+    /// Starts the player. An interruption or a change of route can stop the
+    /// engine after it started and before the player plays; playing then
+    /// raises an Objective-C exception that ends the app, which iOS 27
+    /// reports instead as an error. The engine is checked first in any case.
+    private func startPlayer() throws {
+        guard engine.isRunning else {
+            throw CantorGuideAudioError.outputUnavailable
+        }
+        if #available(iOS 27.0, *),
+           player.responds(
+               to: #selector(AVAudioPlayerNode.playAudio as (AVAudioPlayerNode) -> () throws -> Void)
+           ) {
+            try player.playAudio()
+        } else {
+            player.play()
+        }
+    }
+
+    /// Whether a notification's engine is this player's.
+    func owns(engine identifier: ObjectIdentifier) -> Bool {
+        ObjectIdentifier(engine) == identifier
+    }
+}
+
+extension AVAudioEngine {
+    /// Connects two nodes. iOS 27 reports a connection the engine cannot
+    /// make as an error; before it, the engine raises an Objective-C
+    /// exception that no Swift code can catch.
+    nonisolated func connectReportingFailure(
+        _ source: AVAudioNode,
+        to destination: AVAudioNode,
+        format: AVAudioFormat?
+    ) throws {
+        if #available(iOS 27.0, *),
+           responds(to: #selector(AVAudioEngine.connectNode(_:to:format:))) {
+            try connectNode(source, to: destination, format: format)
+        } else {
+            connect(source, to: destination, format: format)
+        }
     }
 }
 
@@ -1029,8 +1104,8 @@ nonisolated final class SampledHarpRenderer: @unchecked Sendable {
             let mixer = voiceMixers[index]
             engine.attach(sampler)
             engine.attach(mixer)
-            engine.connect(sampler, to: mixer, format: nil)
-            engine.connect(mixer, to: engine.mainMixerNode, format: nil)
+            try engine.connectReportingFailure(sampler, to: mixer, format: nil)
+            try engine.connectReportingFailure(mixer, to: engine.mainMixerNode, format: nil)
             try sampler.loadSoundBankInstrument(
                 at: soundBankURL,
                 program: HarpSoundBank.program,
@@ -1242,7 +1317,17 @@ nonisolated final class SampledHarpRenderer: @unchecked Sendable {
                 guard let scratchChannels = scratchBuffer.floatChannelData else {
                     throw SampledHarpRenderingError.bufferUnavailable
                 }
-                let renderedFrames = Int(scratchBuffer.frameLength)
+                // No more than was asked for is copied, and a render that
+                // returns nothing counts as a stall: retried a few times, and
+                // never spun on, which would hold the audio queue for good.
+                let renderedFrames = min(Int(scratchBuffer.frameLength), remaining)
+                guard renderedFrames > 0 else {
+                    retryCount += 1
+                    if retryCount > 16 {
+                        throw SampledHarpRenderingError.renderStalled
+                    }
+                    continue
+                }
                 for channel in 0..<Int(format.channelCount) {
                     for frame in 0..<renderedFrames {
                         outputChannels[channel][writeOffset + frame] =

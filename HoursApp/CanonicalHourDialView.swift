@@ -701,6 +701,9 @@ enum HourDialMath {
             translation: predictedExtra,
             diameter: diameter
         ) / predictedHorizon
+        // A drag the system cannot predict gives no spin, not a NaN that
+        // passes the clamp and keeps the dial coasting without end.
+        guard velocity.isFinite else { return 0 }
         return min(max(velocity, -420), 420)
     }
 

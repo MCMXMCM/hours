@@ -37,7 +37,7 @@ public final class KyrialeCatalog: Sendable {
 
     public init(databaseURL: URL) throws {
         var database: OpaquePointer?
-        let result = sqlite3_open_v2(databaseURL.path, &database, SQLITE_OPEN_READONLY, nil)
+        let result = ImmutableSQLiteDatabase.open(databaseURL, &database)
         guard result == SQLITE_OK, let database else {
             let message = database.flatMap { sqlite3_errmsg($0) }.map(String.init(cString:))
                 ?? "SQLite returned \(result)."

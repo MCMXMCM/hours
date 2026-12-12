@@ -37,6 +37,10 @@ nonisolated enum OfficeRubrics {
         "in anno bissextili omittitur: .+",
         "post vesperas diei dicuntur vesper(?:æ|ae) defunctorum",
         "vesperæ ab iis qui .+ intersunt, hodie non dicuntur",
+        "secus absolute incipiuntur, ut sequitur",
+        "si post completorium immediate sequatur matutinum, .+",
+        "romæ præcedens versus cum suo responsorio omittitur; .+",
+        "in hac oratione, ad litteram n\\. exprimitur nomen titularis .+",
         // English
         "in secret",
         "silently",
@@ -61,6 +65,10 @@ nonisolated enum OfficeRubrics {
         "there follows an examination of conscience, or the our father said silently",
         "today, vespers are not said by those who assist at .+",
         "what follows is read in the usual lesson tone, and all stand",
+        "otherwise, the hour is started directly as follows",
+        "if right after compline, matins is said, .+",
+        "in rome, the preceding versicle and its response are omitted\\. .+",
+        "at the letter n\\., the name of the titular of the local church is said, .+",
     ])
 
     /// The directions printed within a line, between parentheses: the bow,
@@ -91,6 +99,21 @@ nonisolated enum OfficeRubrics {
 
     private static let bracketed = try! NSRegularExpression(pattern: #"\(([^()]*)\)"#)
 
+    /// The directions printed among a line's words, on no line of their own
+    /// and between no parentheses: the Martyrology's, as the Nativity is
+    /// proclaimed. Each is found in any case, with its last stop.
+    private static let inlineDirections = try! NSRegularExpression(
+        pattern: #"\b(?:"# + [
+            // Latin
+            "hic vox elevatur, et omnes genua flectunt",
+            "hic autem in priori voce dicitur, et in tono passionis",
+            // English
+            "here the voice is raised, and all kneel",
+            "here, however, it is said in the former voice and in the passion tone",
+        ].joined(separator: "|") + #")\b[.:;,]?"#,
+        options: .caseInsensitive
+    )
+
     private static func patterns(_ sources: [String]) -> [NSRegularExpression] {
         sources.map { try! NSRegularExpression(pattern: "^(?:\($0))[.:;,]?$") }
     }
@@ -112,7 +135,8 @@ nonisolated enum OfficeRubrics {
 
     /// The rubrics in a part's text, in order, as ranges of its UTF-16
     /// units: each line of a rubric's own part (`isRubric`) but those said, a
-    /// line that is a direction, and a direction in parentheses.
+    /// line that is a direction, a direction in parentheses, and one among a
+    /// line's words.
     static func ranges(in text: String, isRubric: Bool = false) -> [NSRange] {
         var result: [NSRange] = []
         var location = 0
@@ -127,10 +151,18 @@ nonisolated enum OfficeRubrics {
                 continue
             }
             let string = words as NSString
-            for match in bracketed.matches(in: words, range: NSRange(location: 0, length: string.length)) {
+            let whole = NSRange(location: 0, length: string.length)
+            var found: [NSRange] = []
+            for match in bracketed.matches(in: words, range: whole) {
                 guard matchesAny(bracketedDirections, string.substring(with: match.range(at: 1))) else { continue }
-                result.append(NSRange(location: lower + match.range.location, length: match.range.length))
+                found.append(NSRange(location: lower + match.range.location, length: match.range.length))
             }
+            for match in inlineDirections.matches(in: words, range: whole) {
+                let range = NSRange(location: lower + match.range.location, length: match.range.length)
+                guard !found.contains(where: { NSIntersectionRange($0, range).length > 0 }) else { continue }
+                found.append(range)
+            }
+            result += found.sorted { $0.location < $1.location }
         }
         return result
     }

@@ -49,6 +49,15 @@ public struct LocalDay: Codable, Hashable, Comparable, Sendable, CustomStringCon
         )
     }
 
+    public var followingDay: LocalDay? {
+        let calendar = Roman1960CalendarMath.gregorianUTC
+        guard let date = date(in: calendar),
+              let result = calendar.date(byAdding: .day, value: 1, to: date) else {
+            return nil
+        }
+        return LocalDay(result, calendar: calendar)
+    }
+
     /// The date Hours selects while following the current canonical hour.
     ///
     /// Matins opens the liturgical day, so the automatic Office date is the
@@ -123,7 +132,7 @@ public struct LocalDay: Codable, Hashable, Comparable, Sendable, CustomStringCon
 }
 
 public extension Calendar {
-    static var hoursGregorian: Calendar {
+    static let hoursGregorian: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "en_US_POSIX")
         // A LocalDay is a civil date, so bridging to Date must use the user's
@@ -131,7 +140,7 @@ public extension Calendar {
         // Greenwich and would corrupt "Pray this evening" selection.
         calendar.timeZone = .autoupdatingCurrent
         return calendar
-    }
+    }()
 }
 
 public enum OfficeHour: String, Codable, CaseIterable, Hashable, Sendable {
@@ -705,6 +714,20 @@ public struct OfficeSection: Codable, Hashable, Sendable, Identifiable {
             return nil
         }
         return rubric
+    }
+
+    /// A text with the mark of a short responsory's first respond, ℟. br.,
+    /// set as ℟., the mark of the respond repeated. The breviary prints
+    /// ℟. br. (*responsorium breve*) before the first respond, and the
+    /// editions keep it; the chant opens without it, as the Liber Usualis
+    /// prints it.
+    public static func withoutBreveMarks(_ text: String) -> String {
+        guard text.contains(".br.") else { return text }
+        return text.replacingOccurrences(
+            of: #"(?m)^([℟℣])\.br\."#,
+            with: "$1.",
+            options: .regularExpression
+        )
     }
 }
 

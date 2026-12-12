@@ -1,5 +1,8 @@
 import { useAppModel, useAppState } from "@/app/context.tsx";
-import { OfficeTraditions } from "@/app/officeTradition.ts";
+import {
+  OfficeTraditions,
+  type OfficeTradition,
+} from "@/app/officeTradition.ts";
 import {
   LocalDays,
   ObservanceTitle,
@@ -18,6 +21,7 @@ export function OfficeHeader({
   office,
   showsLatin,
   showsEnglish,
+  edition,
   elementID = "office-top",
 }: {
   office: OfficeDocument;
@@ -25,9 +29,11 @@ export function OfficeHeader({
   showsEnglish: boolean;
   /** The element's ID, unique to its page. */
   elementID?: string;
+  edition?: OfficeTradition;
 }) {
   const model = useAppModel();
   const state = useAppState();
+  const tradition = edition ?? state.officeTradition;
   const observanceLatin = ObservanceTitle.latin(
     office.observance?.titleLatin ?? office.contextLabel,
   );
@@ -38,7 +44,8 @@ export function OfficeHeader({
   const rank =
     (office.observance ? Ranks.rankLabel(office.observance) : null) ??
     // Home's day's, but not for a Mass of another day.
-    (state.selectedDay &&
+    (tradition === state.officeTradition &&
+    state.selectedDay &&
     (!OfficeDocuments.isMass(office) ||
       LocalDays.equals(state.selectedDay.date, office.date))
       ? Ranks.rankLabel(state.selectedDay)
@@ -70,9 +77,9 @@ export function OfficeHeader({
         <p className="office-header__banner">DEVELOPMENT CORPUS</p>
       )}
       <p className="office-header__rank">{rank}</p>
-      {state.officeTradition !== "roman1960" && (
+      {tradition !== "roman1960" && (
         <p className="office-header__edition">
-          {OfficeTraditions.title(state.officeTradition)}
+          {OfficeTraditions.title(tradition)}
         </p>
       )}
       <h1

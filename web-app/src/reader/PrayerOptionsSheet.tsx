@@ -2,8 +2,6 @@ import { Printer, Type } from "lucide-react";
 import {
   defaultNotationScale,
   notationScaleRange,
-  readerLanguage,
-  showsScores,
   type ReaderLanguage,
 } from "@/app/appModel.ts";
 import { useAppModel, useAppState } from "@/app/context.tsx";
@@ -21,6 +19,10 @@ export interface PrayerOptionsSheetProps {
   /** Whether the reader holds a Mass, which has neither the Office's
    * greetings for those present nor its psalmody. */
   isMass?: boolean;
+  language: ReaderLanguage;
+  showsMassOrdinary: boolean;
+  onMassOrdinaryChange: (shows: boolean) => void;
+  onLanguageChange: (language: ReaderLanguage) => void;
 }
 
 const languages: ReadonlyArray<{ value: ReaderLanguage; title: string }> = [
@@ -34,6 +36,10 @@ export function PrayerOptionsSheet({
   open,
   onOpenChange,
   isMass = false,
+  language,
+  showsMassOrdinary,
+  onMassOrdinaryChange,
+  onLanguageChange,
 }: PrayerOptionsSheetProps) {
   const model = useAppModel();
   const state = useAppState();
@@ -78,14 +84,14 @@ export function PrayerOptionsSheet({
               <div className="form__segmented">
                 <SegmentedControl
                   label="Text"
-                  value={readerLanguage(state)}
+                  value={language}
                   options={languages}
-                  onChange={(language) => model.setReaderLanguage(language)}
+                  onChange={onLanguageChange}
                 />
               </div>
             </div>
             {/* The English alone has no chant to show. */}
-            {state.showsLatin && (
+            {language !== "english" && (
               <label className="form__row">
                 <span>Show chant</span>
                 <input
@@ -107,9 +113,9 @@ export function PrayerOptionsSheet({
                     type="checkbox"
                     role="switch"
                     className="switch"
-                    checked={state.showsMassOrdinary}
+                    checked={showsMassOrdinary}
                     onChange={(event) =>
-                      model.setShowsMassOrdinary(event.target.checked)
+                      onMassOrdinaryChange(event.target.checked)
                     }
                   />
                 </label>
@@ -119,7 +125,7 @@ export function PrayerOptionsSheet({
                 </p>
               </>
             )}
-            {!isMass && showsScores(state) && (
+            {!isMass && language !== "english" && state.showsChant && (
               <>
                 <label className="form__row">
                   <span>Compact psalmody</span>

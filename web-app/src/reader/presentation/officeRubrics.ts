@@ -38,6 +38,10 @@ const directionLines: readonly RegExp[] = [
   "in anno bissextili omittitur: .+",
   "post vesperas diei dicuntur vesper(?:æ|ae) defunctorum",
   "vesperæ ab iis qui .+ intersunt, hodie non dicuntur",
+  "secus absolute incipiuntur, ut sequitur",
+  "si post completorium immediate sequatur matutinum, .+",
+  "romæ præcedens versus cum suo responsorio omittitur; .+",
+  "in hac oratione, ad litteram n\\. exprimitur nomen titularis .+",
   // English
   "in secret",
   "silently",
@@ -62,6 +66,10 @@ const directionLines: readonly RegExp[] = [
   "there follows an examination of conscience, or the our father said silently",
   "today, vespers are not said by those who assist at .+",
   "what follows is read in the usual lesson tone, and all stand",
+  "otherwise, the hour is started directly as follows",
+  "if right after compline, matins is said, .+",
+  "in rome, the preceding versicle and its response are omitted\\. .+",
+  "at the letter n\\., the name of the titular of the local church is said, .+",
 ].map((source) => new RegExp(`^(?:${source})[.:;,]?$`, "u"));
 
 /**
@@ -94,6 +102,23 @@ const bracketedDirections: readonly RegExp[] = [
 
 const bracketed = /\(([^()]*)\)/gu;
 
+/**
+ * The directions printed among a line's words, on no line of their own and
+ * between no parentheses: the Martyrology's, as the Nativity is proclaimed.
+ * Each is found in any case, with its last stop.
+ */
+const inlineDirections = new RegExp(
+  `\\b(?:${[
+    // Latin
+    "hic vox elevatur, et omnes genua flectunt",
+    "hic autem in priori voce dicitur, et in tono passionis",
+    // English
+    "here the voice is raised, and all kneel",
+    "here, however, it is said in the former voice and in the passion tone",
+  ].join("|")})\\b[.:;,]?`,
+  "giu",
+);
+
 function matchesAny(patterns: readonly RegExp[], words: string): boolean {
   const lowered = words.trim().toLowerCase();
   return patterns.some((pattern) => pattern.test(lowered));
@@ -114,8 +139,8 @@ export const OfficeRubrics = {
 
   /**
    * The rubrics in a part's text, in order: each line of a rubric's own part
-   * but those said, a line that is a direction, and a direction in
-   * parentheses.
+   * but those said, a line that is a direction, a direction in parentheses,
+   * and one among a line's words.
    */
   ranges(text: string, isRubric = false): RubricRange[] {
     const result: RubricRange[] = [];
@@ -129,11 +154,27 @@ export const OfficeRubrics = {
       ) {
         result.push({ lowerBound: lower, upperBound: lower + words.length });
       } else {
+        const found: RubricRange[] = [];
         for (const match of words.matchAll(bracketed)) {
           if (!matchesAny(bracketedDirections, match[1] ?? "")) continue;
           const at = lower + (match.index ?? 0);
-          result.push({ lowerBound: at, upperBound: at + match[0].length });
+          found.push({ lowerBound: at, upperBound: at + match[0].length });
         }
+        for (const match of words.matchAll(inlineDirections)) {
+          const at = lower + (match.index ?? 0);
+          const range = { lowerBound: at, upperBound: at + match[0].length };
+          if (
+            found.some(
+              (other) =>
+                other.lowerBound < range.upperBound &&
+                range.lowerBound < other.upperBound,
+            )
+          ) {
+            continue;
+          }
+          found.push(range);
+        }
+        result.push(...found.sort((a, b) => a.lowerBound - b.lowerBound));
       }
       start += line.length + 1;
     }

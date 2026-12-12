@@ -409,6 +409,10 @@ nonisolated final class OfficePrintPageRenderer: UIPrintPageRenderer {
         context.clip(
             to: frame.insetBy(dx: -horizontalAllowance, dy: 0)
         )
+        guard tile.frame.width > 0, tile.frame.height > 0 else {
+            context.restoreGState()
+            return
+        }
         let scoreScale = min(
             frame.width / tile.frame.width,
             frame.height / tile.frame.height
@@ -439,12 +443,14 @@ nonisolated final class OfficePrintPageRenderer: UIPrintPageRenderer {
                let origin = initial.annotationOrigin {
                 OfficePrintStyle.text(
                     annotation,
-                    size: initial.annotationFontSize
+                    size: initial.annotationFontSize,
+                    weight: .bold
                 ).draw(at: origin)
             }
             OfficePrintStyle.text(
                 initial.text,
-                size: initial.fontSize
+                size: initial.fontSize,
+                weight: .bold
             ).draw(at: initial.origin)
         }
         context.restoreGState()
@@ -1031,7 +1037,7 @@ nonisolated private enum OfficePrintPaginator {
                     finishPage()
                 }
                 let available = max(1, contentBottom - y)
-                let scoreScale = min(1, available / tile.frame.height)
+                let scoreScale = tile.frame.height > 0 ? min(1, available / tile.frame.height) : 1
                 let frame = CGRect(
                     x: (OfficePrintPageRenderer.logicalPageWidth
                         - tile.frame.width * scoreScale) / 2,

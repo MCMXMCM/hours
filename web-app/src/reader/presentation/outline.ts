@@ -11,6 +11,7 @@ import { componentsSeparatedByNonAlphanumerics, swiftInt } from "./strings.ts";
 export interface OfficeReaderOutlineEntry {
   readonly id: string;
   readonly title: string;
+  readonly massReading?: "gospel" | "last-gospel";
 }
 
 export const OfficeReaderSectionJump = {
@@ -26,14 +27,31 @@ export const OfficeReaderSectionJump = {
 
 function entries(
   sections: readonly OfficeSection[],
+  massSource?: readonly OfficeSection[],
 ): OfficeReaderOutlineEntry[] {
   const result: OfficeReaderOutlineEntry[] = [];
+  // The first Gospel on Palm Sunday and the Passion are distinct readings.
+  // Identify them before hiding the Ordinary, so a link keeps its meaning.
+  const gospelID = massSource?.find((section) => section.kind === "gospel")?.id;
+  const lastGospelID = massSource?.find(
+    (section) => section.kind === "lastGospel",
+  )?.id;
   for (const section of sections) {
-    const title = outlineTitle(section);
+    let reading: OfficeReaderOutlineEntry["massReading"];
+    let title = outlineTitle(section);
+    if (section.id === gospelID) {
+      reading = "gospel";
+      title ||= "Evangelium";
+    } else if (section.id === lastGospelID) {
+      reading = "last-gospel";
+      // The Missal sometimes prints this reading without a heading.
+      title ||= "Ultimum Evangelium";
+    }
     if (title.length === 0) continue;
     result.push({
       id: section.id,
       title,
+      ...(reading && { massReading: reading }),
     });
   }
   return result;

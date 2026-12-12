@@ -152,7 +152,11 @@ private final class HourWheelUIView: UIView {
                 size: bounds.size,
                 scale: displayScale
             )?.cgImage
-            textureLayer.contentsScale = displayScale
+            // A view not yet on a display knows no scale (0), and a layer's
+            // scale is never set to nothing; its texture waits for one.
+            if displayScale > 0 {
+                textureLayer.contentsScale = displayScale
+            }
             renderedTextureSize = bounds.size
             renderedTextureScale = displayScale
         }
@@ -208,6 +212,7 @@ private final class HourWheelUIView: UIView {
 
         let displayScale = window?.screen.scale
             ?? traitCollection.displayScale
+        guard displayScale > 0 else { return }
         [
             annularRingLayer,
             numeralLayer,

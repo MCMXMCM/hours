@@ -76,12 +76,7 @@ public enum ContentDatabaseValidator {
         validatesNotation: Bool = true
     ) throws {
         var database: OpaquePointer?
-        let openResult = sqlite3_open_v2(
-            databaseURL.path,
-            &database,
-            SQLITE_OPEN_READONLY,
-            nil
-        )
+        let openResult = ImmutableSQLiteDatabase.open(databaseURL, &database)
         guard openResult == SQLITE_OK, let database else {
             let message = database.map { String(cString: sqlite3_errmsg($0)) }
                 ?? "SQLite returned \(openResult)."
@@ -289,7 +284,9 @@ public enum ContentDatabaseValidator {
                         "An unreviewed source office must have ordered content and cannot claim release status."
                     )
                 }
-                try VisibleContentDigest.validate(office)
+                if embeddedManifest.schemaVersion < 2 {
+                    try VisibleContentDigest.validate(office)
+                }
                 sourceOfficeCount += occurrenceCount
             case .authoritativeOrdered:
                 authoritativeOfficeCount += occurrenceCount
@@ -530,6 +527,23 @@ public enum ContentDatabaseValidator {
             )
         }
         defer { sqlite3_finalize(statement) }
+        let sectionsSQL = """
+        SELECT recipe_sections.position, recipe_sections.text_id, text_resources.payload,
+               recipe_sections.score_id, scores.payload
+        FROM recipe_sections
+        JOIN text_resources ON text_resources.id = recipe_sections.text_id
+        LEFT JOIN scores ON scores.id = recipe_sections.score_id
+        WHERE recipe_sections.recipe_id = ?
+        ORDER BY recipe_sections.position
+        """
+        var sectionsStatement: OpaquePointer?
+        try prepare(database, sql: sectionsSQL, statement: &sectionsStatement)
+        guard let sectionsStatement else {
+            throw ContentRepositoryError.invalidContent("SQLite did not prepare a recipe query.")
+        }
+        defer { sqlite3_finalize(sectionsStatement) }
+        var textCache: [String: ValidatorTextResource] = [:]
+        var scoreCache: [String: ChantScore] = [:]
         while true {
             let step = sqlite3_step(statement)
             if step == SQLITE_DONE { return }
@@ -558,10 +572,13 @@ public enum ContentDatabaseValidator {
                 )
                 let sections = try normalizedSections(
                     database,
+                    statement: sectionsStatement,
                     recipeID: String(cString: recipeValue),
                     date: date,
                     hour: hour,
-                    decoder: decoder
+                    decoder: decoder,
+                    textCache: &textCache,
+                    scoreCache: &scoreCache
                 )
                 let office = OfficeDocument(
                     id: "\(date)-\(hour.rawValue)",
@@ -588,27 +605,26 @@ public enum ContentDatabaseValidator {
         }
     }
 
+    private static let validatorProvenance = ChantProvenance(
+        collection: "",
+        sourceBook: "",
+        license: "",
+        snapshot: ""
+    )
+
     private static func normalizedSections(
         _ database: OpaquePointer,
+        statement: OpaquePointer,
         recipeID: String,
         date: LocalDay,
         hour: OfficeHour,
-        decoder: JSONDecoder
+        decoder: JSONDecoder,
+        textCache: inout [String: ValidatorTextResource],
+        scoreCache: inout [String: ChantScore]
     ) throws -> [OfficeSection] {
-        let sql = """
-        SELECT recipe_sections.position, text_resources.payload, scores.payload
-        FROM recipe_sections
-        JOIN text_resources ON text_resources.id = recipe_sections.text_id
-        LEFT JOIN scores ON scores.id = recipe_sections.score_id
-        WHERE recipe_sections.recipe_id = ?
-        ORDER BY recipe_sections.position
-        """
-        var statement: OpaquePointer?
-        try prepare(database, sql: sql, statement: &statement)
-        guard let statement else {
-            throw ContentRepositoryError.invalidContent("SQLite did not prepare a recipe query.")
-        }
-        defer { sqlite3_finalize(statement) }
+        sqlite3_reset(statement)
+        sqlite3_clear_bindings(statement)
+        defer { sqlite3_reset(statement) }
         let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
         guard sqlite3_bind_text(statement, 1, recipeID, -1, transient) == SQLITE_OK else {
             throw sqliteError(database, step: sqlite3_errcode(database))
@@ -618,33 +634,61 @@ public enum ContentDatabaseValidator {
             let step = sqlite3_step(statement)
             if step == SQLITE_DONE { return sections }
             guard step == SQLITE_ROW else { throw sqliteError(database, step: step) }
-            guard let textValue = sqlite3_column_blob(statement, 1) else {
+            guard let textKeyValue = sqlite3_column_text(statement, 1) else {
                 throw ContentRepositoryError.invalidContent("A recipe section is malformed.")
             }
-            let textData = Data(
-                bytes: textValue,
-                count: Int(sqlite3_column_bytes(statement, 1))
-            )
-            let text = try decode(
-                ValidatorTextResource.self,
-                from: textData,
-                decoder: decoder,
-                label: "text resource"
-            )
-            let score: ChantScore?
-            if sqlite3_column_type(statement, 2) == SQLITE_NULL {
-                score = nil
-            } else if let scoreValue = sqlite3_column_blob(statement, 2) {
-                let scoreData = Data(
-                    bytes: scoreValue,
+            let textKey = String(cString: textKeyValue)
+            let text: ValidatorTextResource
+            if let cached = textCache[textKey] {
+                text = cached
+            } else {
+                guard let textValue = sqlite3_column_blob(statement, 2) else {
+                    throw ContentRepositoryError.invalidContent("A recipe section is malformed.")
+                }
+                let textData = Data(
+                    bytes: textValue,
                     count: Int(sqlite3_column_bytes(statement, 2))
                 )
-                score = try decode(
-                    ChantScore.self,
-                    from: scoreData,
+                let decoded = try decode(
+                    ValidatorTextResource.self,
+                    from: textData,
                     decoder: decoder,
-                    label: "scored realization"
+                    label: "text resource"
                 )
+                textCache[textKey] = decoded
+                text = decoded
+            }
+            let score: ChantScore?
+            if sqlite3_column_type(statement, 3) == SQLITE_NULL {
+                score = nil
+            } else if let scoreKeyValue = sqlite3_column_text(statement, 3) {
+                let scoreKey = String(cString: scoreKeyValue)
+                if let cached = scoreCache[scoreKey] {
+                    score = cached
+                } else if let scoreValue = sqlite3_column_blob(statement, 4) {
+                    let scoreData = Data(
+                        bytes: scoreValue,
+                        count: Int(sqlite3_column_bytes(statement, 4))
+                    )
+                    let summary = try decode(
+                        ValidatorScoreSummary.self,
+                        from: scoreData,
+                        decoder: decoder,
+                        label: "scored realization"
+                    )
+                    let minimal = ChantScore(
+                        id: summary.id,
+                        incipit: "",
+                        gabc: summary.gabc,
+                        reviewStatus: summary.reviewStatus,
+                        provenance: validatorProvenance,
+                        timeline: ChantTimeline(events: [])
+                    )
+                    scoreCache[scoreKey] = minimal
+                    score = minimal
+                } else {
+                    throw ContentRepositoryError.invalidContent("A score payload is malformed.")
+                }
             } else {
                 throw ContentRepositoryError.invalidContent("A score payload is malformed.")
             }
@@ -660,12 +704,6 @@ public enum ContentDatabaseValidator {
                 chant: score
             ))
         }
-    }
-
-    private static func optionalText(_ statement: OpaquePointer, column: Int32) -> String? {
-        guard sqlite3_column_type(statement, column) != SQLITE_NULL,
-              let value = sqlite3_column_text(statement, column) else { return nil }
-        return String(cString: value)
     }
 
     private static func singlePayload(
@@ -759,4 +797,10 @@ private struct ValidatorTextResource: Decodable {
     let rubricEnglish: String?
     let latin: String
     let english: String?
+}
+
+private struct ValidatorScoreSummary: Decodable {
+    let id: String
+    let gabc: String
+    let reviewStatus: ChantReviewStatus
 }

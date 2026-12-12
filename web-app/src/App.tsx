@@ -17,7 +17,17 @@ export function App() {
     <>
       <div className="ambient-sky" aria-hidden="true" />
       <Routes>
-        <Route path="/" element={<HomeScreen />} />
+        <Route
+          path="/"
+          element={
+            <>
+              {["horarum.com", "liturgia.horarum.com"].includes(
+                location.hostname,
+              ) && <link rel="canonical" href="https://horarum.com/" />}
+              <HomeScreen />
+            </>
+          }
+        />
         <Route
           path="/office/:date/:hour"
           element={

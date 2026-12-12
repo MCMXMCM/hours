@@ -7,7 +7,7 @@ only. It comes with absolutely no warranty. You may redistribute and modify it
 under the terms in `LICENSE`.
 
 This repository is the corresponding source of the Hours app distributed on
-the App Store. This revision is the source of Hours 1.2.2 (build 71), and the
+the App Store. This revision is the source of Hours 1.2.5 (build 79), and the
 databases under `HoursApp/Resources/SharedOffice` and
 `HoursApp/Resources/Missal` are the ones that build contains. It also holds
 the source of the Hours web app as it is released at
@@ -19,16 +19,16 @@ to these notices.
 
 ## GPL chant transcriptions
 
-The bundled databases contain 3,112 chant scores from three collections
-published under `GPL-3.0-only`: 1,746 in the Roman 1960 database,
+The bundled databases contain 3,109 chant scores from three collections
+published under `GPL-3.0-only`: 1,743 in the Roman 1960 database,
 `HoursApp/Resources/SharedOffice/base-office.sqlite`, and 1,366 in the Roman
 1954 database, `HoursApp/Resources/SharedOffice/roman-1954-office.sqlite`,
-both compiled on 2026-11-02. The Missals and the Kyriale under
+both updated on 2026-12-12. The Missals and the Kyriale under
 `HoursApp/Resources/Missal` contain none: their chant is from GregoBase, under
 CC0.
 
 The editable GABC of every one of these scores, exactly as the app stores it,
-is reproduced under `Content`, one file for each distinct transcription (2,570
+is reproduced under `Content`, one file for each distinct transcription (2,573
 files). The manifest alongside each export records, for every covered score,
 its database and row, its own identifier, its source URL, the recorded
 upstream checksum, the GABC checksum, any modification the app records, and
@@ -41,19 +41,26 @@ a score.
   `https://github.com/Nocturnale-Romanum/nocturnale-romanum`
 - Pinned upstream revision:
   `84ce1514306be54bf4e693c9e8aa3bfd5e5aa3f2`
-- 3,077 scores, 1,730 in the Roman 1960 database and 1,347 in the Roman 1954
-  database, reproduced in 2,550 files under `Content/Nocturnale-Romanum/gabc`
+- 3,074 scores, 1,727 in the Roman 1960 database and 1,347 in the Roman 1954
+  database, reproduced in 2,553 files under `Content/Nocturnale-Romanum/gabc`
 
 Hours has modified these transcriptions. None is distributed exactly as it is
 published upstream.
 
 In the Roman 1960 database:
 
-- 1,547 scores were packaged on 2026-07-24 through the Breviarium Gregorianum
+- 1,543 scores were packaged on 2026-07-24 through the Breviarium Gregorianum
   source concordance. As distributed they differ from the upstream files: each
   header is replaced by a `name:` line; the adiastematic (NABC) neume layer,
   the Euouae, and presentational markup are absent; and many are one
   separately sung part of a longer upstream score.
+- The December revision selects the non-Paschal ending of
+  *Custodiébant* after Septuagesima and supplies the Paschal ending of
+  *Ave María* in both the whole and the shorter invitatory response.
+  Their source settings are APEXN3A3 and CSMSI.
+- The November revision includes a further setting of the Annunciation
+  responsory 0325N2R1 and changes to seasonal Alleluias. The manifest
+  records the words and checksum of each setting.
 - 143 scores were added between 2026-09-30 and 2026-10-01 from the pinned
   revision. Each header is replaced by a `name:` line, and the NABC layer, the
   Euouae, and presentational markup are removed. The Paschaltide Alleluia is

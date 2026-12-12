@@ -29,6 +29,7 @@ import {
   LocalDays,
   ObservanceTitle,
   OfficeHours,
+  OfficeSections,
   type ChantScore,
   type LocalDay,
   type OfficeHour,
@@ -522,7 +523,10 @@ function snippet(
       selectedScore = candidateScore;
     }
   }
-  const collapsed = Strings.collapsingWhitespace(selected);
+  // A short responsory's first respond is marked as the reader marks it.
+  const collapsed = Strings.collapsingWhitespace(
+    OfficeSections.withoutBreveMarks(selected),
+  );
   if (!(Strings.characterCount(collapsed) > 240)) return collapsed;
   return `${Strings.prefix(collapsed, 239)}…`;
 }

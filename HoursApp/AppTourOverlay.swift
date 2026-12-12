@@ -118,6 +118,12 @@ private struct AppTourWindowFrameReporter: UIViewRepresentable {
     }
 
     final class ReporterView: UIView {
+        // Avoid the synthesized isolated-deinit runtime crash on iOS 26.2.
+        // https://github.com/swiftlang/swift/issues/88036
+        // Its display link is invalidated as it leaves the window, before
+        // it can be released, so there is nothing for the deinit to do.
+        nonisolated deinit {}
+
         var onFrame: ((CGRect) -> Void)?
         var isTracking = false {
             didSet { updateLink() }
@@ -484,10 +490,18 @@ struct AppTourSpotlightOverlay: View {
     var body: some View {
         GeometryReader { geometry in
             let hostFrame = geometry.frame(in: .global)
+            // A target wholly outside the overlay, as a sheet's button can
+            // be when the sheet is inset, is dimmed with the rest: clipped to
+            // the overlay it is the null rectangle, whose infinite origin
+            // must not reach the spotlight's path or the hit regions.
             let targetFrame = localTargetFrame(
                 in: hostFrame,
                 insets: screenInsets
-            )
+            ).flatMap { frame in
+                frame.intersection(CGRect(origin: .zero, size: geometry.size)).isEmpty
+                    ? nil
+                    : frame
+            }
 
             ZStack {
                 if let targetFrame {

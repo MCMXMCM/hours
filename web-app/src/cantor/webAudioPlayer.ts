@@ -95,8 +95,7 @@ function audioContextConstructor(): AudioContextConstructor | null {
 function preferPlaybackSession(): void {
   const session = (
     globalThis.navigator as
-      | (Navigator & { audioSession?: { type: string } })
-      | undefined
+      (Navigator & { audioSession?: { type: string } }) | undefined
   )?.audioSession;
   if (!session || session.type === "playback") return;
   try {

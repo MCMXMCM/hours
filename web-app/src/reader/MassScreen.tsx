@@ -1,8 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import {
+  Navigate,
+  useLocation,
+  useNavigate,
+  useParams,
+} from "react-router-dom";
 import { useAppModel, useAppState, useServices } from "@/app/context.tsx";
 import { massPath, parseMassRoute } from "@/app/routes.ts";
-import { type OfficeDocument } from "@/core/models.ts";
+import type { OfficeTradition } from "@/app/officeTradition.ts";
+import { massHeading } from "@/core/massTitle.ts";
+import type { LocalDay, OfficeDocument } from "@/core/models.ts";
+import { readerLinkState } from "./readerLink.ts";
 import { CorpusError, type WebMassListing } from "@/data/corpus.ts";
 import { Reader } from "./ReaderScreen.tsx";
 
@@ -28,22 +36,38 @@ type Loaded =
 /** The Mass of a day, at `/mass/:date` or `/mass/:date/:number`. */
 export default function MassScreen() {
   const params = useParams();
-  const navigate = useNavigate();
-  const model = useAppModel();
+  const location = useLocation();
   const state = useAppState();
-  const { corpus } = useServices();
   const route = useMemo(
     () => parseMassRoute(params.date, params.number),
     [params.date, params.number],
   );
+  if (!route) return <Navigate to="/" replace />;
+  const edition =
+    readerLinkState(location.search).edition ?? state.officeTradition;
+  return (
+    <MassForDay
+      key={`${location.key}/${edition}`}
+      route={route}
+      edition={edition}
+    />
+  );
+}
+
+function MassForDay({
+  route,
+  edition,
+}: {
+  route: { day: LocalDay; index: number };
+  edition: OfficeTradition;
+}) {
+  const navigate = useNavigate();
+  const model = useAppModel();
+  const state = useAppState();
+  const { corpus } = useServices();
   const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
-  const edition = state.officeTradition;
 
   useEffect(() => {
-    if (!route) {
-      navigate("/", { replace: true });
-      return;
-    }
     let isCurrent = true;
     setLoaded({ state: "loading" });
     void (async () => {
@@ -54,7 +78,7 @@ export default function MassScreen() {
           corpus.mass(edition, route.day, route.index),
         ]);
         if (!isCurrent) return;
-        // A Mass newly opened begins on its Latin page.
+        // A shared language takes precedence inside the reader.
         model.beginMass();
         setLoaded({ state: "ready", mass, listings });
       } catch (error) {
@@ -71,9 +95,9 @@ export default function MassScreen() {
     return () => {
       isCurrent = false;
     };
-  }, [corpus, edition, model, navigate, route]);
+  }, [corpus, edition, model, route]);
 
-  if (loaded.state === "ready" && route) {
+  if (loaded.state === "ready") {
     const choice =
       loaded.listings.length > 1 ? (
         <nav className="mass-choice" aria-label="The day's Masses">
@@ -83,9 +107,19 @@ export default function MassScreen() {
               type="button"
               className="mass-choice__option"
               aria-current={index === route.index ? "page" : undefined}
-              onClick={() =>
-                navigate(massPath(route.day, index), { replace: true })
-              }
+              onClick={() => {
+                if (index === route.index) return;
+                const params = new URLSearchParams(window.location.search);
+                params.set("edition", edition.slice(-4));
+                params.delete("section");
+                navigate(
+                  {
+                    pathname: massPath(route.day, index),
+                    search: params.toString(),
+                  },
+                  { replace: true },
+                );
+              }}
             >
               {massName(listing)}
             </button>
@@ -96,6 +130,8 @@ export default function MassScreen() {
       <Reader
         key={loaded.mass.id}
         office={loaded.mass}
+        edition={edition}
+        massHeading={massHeading(edition, loaded.listings[route.index])}
         // A Mass keeps the light of the Hour chosen on Home.
         skyHour={state.selectedHour}
         title="Missa"

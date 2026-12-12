@@ -204,7 +204,7 @@ public actor SQLiteMissalRepository: MissalProvider {
     ) throws {
         self.kyriale = kyriale
         var database: OpaquePointer?
-        let result = sqlite3_open_v2(databaseURL.path, &database, SQLITE_OPEN_READONLY, nil)
+        let result = ImmutableSQLiteDatabase.open(databaseURL, &database)
         guard result == SQLITE_OK, let database else {
             let message = database.flatMap { sqlite3_errmsg($0) }.map(String.init(cString:))
                 ?? "SQLite returned \(result)."
@@ -222,8 +222,15 @@ public actor SQLiteMissalRepository: MissalProvider {
         }
         self.tradition = tradition
         if let storedYears = manifest.coverage.storedYears {
+            // A range whose end comes before its start would trap; a manifest
+            // whose dates do not read so fails as content instead.
+            guard let startYear = manifest.coverage.startYear,
+                  let endYear = manifest.coverage.endYear,
+                  startYear <= endYear else {
+                throw ContentRepositoryError.invalidContent("The Missal's years are not in order.")
+            }
             yearPlan = try PerennialYearPlan(
-                servedYears: manifest.coverage.startYear...manifest.coverage.endYear,
+                servedYears: startYear...endYear,
                 storedYears: storedYears
             )
         } else {
@@ -583,8 +590,10 @@ public actor SQLiteMissalRepository: MissalProvider {
             }
             defer { sqlite3_finalize(statement) }
             if let stored = segment.stored {
-                sqlite3_bind_text(statement, 1, stored.lowerBound.description, -1, sqliteTransient)
-                sqlite3_bind_text(statement, 2, stored.upperBound.description, -1, sqliteTransient)
+                guard sqlite3_bind_text(statement, 1, stored.lowerBound.description, -1, sqliteTransient) == SQLITE_OK,
+                      sqlite3_bind_text(statement, 2, stored.upperBound.description, -1, sqliteTransient) == SQLITE_OK else {
+                    throw ContentRepositoryError.databaseUnavailable(String(cString: sqlite3_errmsg(database)))
+                }
             }
             while true {
                 try Task.checkCancellation()
@@ -611,6 +620,9 @@ public actor SQLiteMissalRepository: MissalProvider {
     private func loadTitles(of ids: [Int]) throws {
         let unread = Set(ids).subtracting(titleCache.keys)
         guard !unread.isEmpty else { return }
+        if titleCache.count + unread.count > 4_096 {
+            titleCache.removeAll(keepingCapacity: true)
+        }
         for (id, payload) in try payloads(in: "masses", ids: unread) {
             titleCache[id] = try decoder.decode(StoredMassTitles.self, from: payload)
         }
@@ -622,6 +634,9 @@ public actor SQLiteMissalRepository: MissalProvider {
             throw ContentRepositoryError.invalidContent("The Missal has no Mass \(id).")
         }
         let titles = try decoder.decode(StoredMassTitles.self, from: payload)
+        if titleCache.count >= 4_096 {
+            titleCache.removeAll(keepingCapacity: true)
+        }
         titleCache[id] = titles
         return titles
     }
@@ -753,7 +768,9 @@ public actor SQLiteMissalRepository: MissalProvider {
         }
         defer { sqlite3_finalize(statement) }
         let date = "\(day)"
-        sqlite3_bind_text(statement, 1, date, -1, sqliteTransient)
+        guard sqlite3_bind_text(statement, 1, date, -1, sqliteTransient) == SQLITE_OK else {
+            throw ContentRepositoryError.databaseUnavailable(String(cString: sqlite3_errmsg(database)))
+        }
         switch sqlite3_step(statement) {
         case SQLITE_ROW:
             guard let text = sqlite3_column_text(statement, 0) else { return [] }
@@ -798,7 +815,9 @@ public actor SQLiteMissalRepository: MissalProvider {
             }
             defer { sqlite3_finalize(statement) }
             for (offset, id) in batch.enumerated() {
-                sqlite3_bind_int64(statement, Int32(offset + 1), Int64(id))
+                guard sqlite3_bind_int64(statement, Int32(offset + 1), Int64(id)) == SQLITE_OK else {
+                    throw ContentRepositoryError.databaseUnavailable(String(cString: sqlite3_errmsg(database)))
+                }
             }
             while true {
                 let step = sqlite3_step(statement)
@@ -866,8 +885,8 @@ private struct MissalManifest: Decodable {
         let endDate: String
         let storedYears: [Int]?
 
-        var startYear: Int { Int(startDate.prefix(4)) ?? 0 }
-        var endYear: Int { Int(endDate.prefix(4)) ?? 0 }
+        var startYear: Int? { LocalDay(iso8601: startDate)?.year }
+        var endYear: Int? { LocalDay(iso8601: endDate)?.year }
     }
 
     let schema: Int

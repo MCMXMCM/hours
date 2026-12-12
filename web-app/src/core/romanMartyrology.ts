@@ -116,52 +116,6 @@ function ordinalSuffix(value: number): string {
   }
 }
 
-function gregorianTableLunarDay(input: LocalDay): number {
-  const epacts = [
-    29, 10, 21, 2, 13, 24, 5, 16, 27, 8, 19, 30, 11, 22, 3, 14, 25, 6, 17,
-  ];
-  const goldenNumber = input.year % 19;
-  const lunarMonths = [30, 29, 30, 29, 30, 29, 30, 29, 30, 29, 30, 29, 30, 100];
-  lunarMonths[12] = goldenNumber === 18 ? 29 : 30;
-  if (isLeapYear(input.year) && input.month > 2) {
-    lunarMonths[1] = 30;
-  }
-  if (goldenNumber === 0 || goldenNumber === 8 || goldenNumber === 11) {
-    lunarMonths.unshift(30);
-  }
-
-  // The bissextile day is counted with February 24, so the Moon's age
-  // is repeated on the 25th and the later days of February follow it.
-  let calculationDay = input.day;
-  if (isLeapYear(input.year) && input.month === 2 && input.day >= 25) {
-    calculationDay = input.day - 1;
-  }
-  const calculationDate = LocalDays.make(
-    input.year,
-    input.month,
-    calculationDay,
-  );
-  // Zero-based, as the pinned source computes it from Perl localtime
-  // between 1970 and 2037. Its one-based fallback outside that interval
-  // proclaims every day one day too old, so it is not reproduced.
-  const sourceOrdinal = ordinalDay(calculationDate) - 1;
-  // After the saltus lunae the last lunation of the nineteenth year has
-  // 29 days, so January 1 of the following first year is its 29th day,
-  // not the 30th which the source's table yields (for example, 2033).
-  if (goldenNumber === 0 && sourceOrdinal === 0) {
-    return 29;
-  }
-
-  let boundary = -epacts[goldenNumber] - 1;
-  let index = 0;
-  while (boundary < sourceOrdinal) {
-    boundary += lunarMonths[index];
-    index += 1;
-  }
-  boundary -= lunarMonths[index - 1];
-  return sourceOrdinal - boundary;
-}
-
 /** The epact of a Gregorian year, the epact * being written 30. */
 function gregorianEpact(year: number): number {
   const golden = year % 19;
@@ -273,15 +227,11 @@ export const RomanMartyrologyCalendar = {
     "{{hours:prime-martyrology-english-formal-proclamation}}",
 
   /**
-   * The ecclesiastical age of the Moon proclaimed in the Martyrology: from
-   * the epact table of 1900 through 2199 as reviewed, and in other years
-   * from the Gregorian calendar of epacts, whose table changes with the
-   * solar equation of 2200.
+   * The ecclesiastical age of the Moon proclaimed in the Martyrology,
+   * computed from the Gregorian calendar of epacts (handling bissextile
+   * leap years, the saltus lunae, and century solar/lunar equations).
    */
   lunarDay(day: LocalDay): number {
-    if (day.year >= 1900 && day.year < 2200) {
-      return gregorianTableLunarDay(day);
-    }
     const age = epactCalendarLunarDay(day);
     // The calendar of epacts has exceptions this does not model (a golden
     // number of 19 with the epact xix). None falls before 2300; an age it
@@ -325,19 +275,28 @@ export const RomanMartyrologyCalendar = {
    */
   proclaiming(text: string, day: LocalDay): string {
     if (!RomanMartyrologyCalendar.awaitsProclamation(text)) return text;
-    return text
-      .replaceAll(
+    let result = text;
+    if (result.includes(RomanMartyrologyCalendar.latinProclamationToken)) {
+      result = result.replaceAll(
         RomanMartyrologyCalendar.latinProclamationToken,
         RomanMartyrologyCalendar.latinProclamation(day),
-      )
-      .replaceAll(
+      );
+    }
+    if (result.includes(RomanMartyrologyCalendar.englishProclamationToken)) {
+      result = result.replaceAll(
         RomanMartyrologyCalendar.englishProclamationToken,
         RomanMartyrologyCalendar.englishProclamation(day),
-      )
-      .replaceAll(
+      );
+    }
+    if (
+      result.includes(RomanMartyrologyCalendar.englishFormalProclamationToken)
+    ) {
+      result = result.replaceAll(
         RomanMartyrologyCalendar.englishFormalProclamationToken,
         RomanMartyrologyCalendar.englishFormalProclamation(day),
       );
+    }
+    return result;
   },
 
   /**

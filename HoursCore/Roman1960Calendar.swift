@@ -66,32 +66,10 @@ public enum Roman1960CalendarMath {
         })
     }
 
-    public static var gregorianUTC: Calendar {
+    public static let gregorianUTC: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "en_US_POSIX")
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         return calendar
-    }
-}
-
-public struct LiturgicalOrdoParityReport: Equatable, Sendable {
-    public let expectedOfficeCount: Int
-    public let matchingOfficeCount: Int
-    public let calendarEdgeCasesPassed: Bool
-
-    public init(
-        expectedOfficeCount: Int,
-        matchingOfficeCount: Int,
-        calendarEdgeCasesPassed: Bool
-    ) {
-        self.expectedOfficeCount = expectedOfficeCount
-        self.matchingOfficeCount = matchingOfficeCount
-        self.calendarEdgeCasesPassed = calendarEdgeCasesPassed
-    }
-
-    public var enablesNativeProvider: Bool {
-        expectedOfficeCount == 406_152
-            && matchingOfficeCount == expectedOfficeCount
-            && calendarEdgeCasesPassed
-    }
+    }()
 }
