@@ -7,15 +7,15 @@
   "databases": [
     {
       "path": "HoursApp/Resources/SharedOffice/roman-1954-office.sqlite",
-      "sha256": "af251f2ebbf8628acee99682125cd32aaac643b8662544e4a576220be99fa895",
-      "corpusVersion": "roman-1954-2025-01-01-2284-12-31-source-v22-corrected-739679406cb5",
+      "sha256": "f253b94b0db76902c1ae4272ff7421a5eae7985998aeb65a8789f9a95ef16363",
+      "corpusVersion": "roman-1954-2025-01-01-2284-12-31-source-v22-corrected-cc717f25be34",
       "createdAt": "2026-09-07T00:00:00Z",
       "rubrics": "Divino Afflatu - 1954"
     }
   ],
   "sharedCatalog": {
     "path": "HoursApp/Resources/SharedOffice/office-resources.sqlite",
-    "sha256": "03c5b1e12fa97cab0a0a66d7a199bb8f9ceef56e60a46218fb7551a2113761e6"
+    "sha256": "39e026eecd5251515dbdb559f3e3ef3d2df712003c650090481117ccbfbccf03"
   },
   "scoreCount": 2,
   "fileCount": 2,

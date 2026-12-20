@@ -7,7 +7,7 @@ only. It comes with absolutely no warranty. You may redistribute and modify it
 under the terms in `LICENSE`.
 
 This repository is the corresponding source of the Hours app distributed on
-the App Store. This revision is the source of Hours 1.2.5 (build 79), and the
+the App Store. This revision is the source of Hours 1.2.6 (build 80), and the
 databases under `HoursApp/Resources/SharedOffice` and
 `HoursApp/Resources/Missal` are the ones that build contains. It also holds
 the source of the Hours web app as it is released at

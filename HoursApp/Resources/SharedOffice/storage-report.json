@@ -1,10 +1,10 @@
 {
   "storageSchema": 5,
-  "catalogIdentity": "e72e139fe2d8e429637a7df7f74d15ce12bfdda88b474c476d309493ccb586f4",
+  "catalogIdentity": "356afa7144f9c8543374303a0cb582f43cd4e35efd85990541d21d52488535ef",
   "budgetBytes": 167772160,
-  "totalBytes": 150020096,
+  "totalBytes": 150007808,
   "verifiedPayloads": 180800,
-  "sharedValues": 71223,
+  "sharedValues": 71222,
   "packerSHA256": "1b18679f8f8820e630d7562199ad017dca5a2d6f0c2f4f821f70341cdbe2f924",
   "payloadCodecSHA256": "2918b2c2e18fe02dce240e9e09212d1372991a0bb403052c97a9a6351ed82690",
   "relationships": {
@@ -15,29 +15,29 @@
     {
       "name": "base-office.sqlite",
       "bytes": 129953792,
-      "sha256": "3b213a0f22783a3ae7f9517ceebbd1d51470f9f20c20b68246c12835c0082536"
+      "sha256": "61c9dd0903d01f2c45c133d72bf719a975b7cacad8fe6e5cab88d565f5320d1c"
     },
     {
       "name": "roman-1954-office.sqlite",
       "bytes": 178733056,
-      "sha256": "e94033a50ee163b5ae7d64a75254e222ddfc7579506bc4faf04ea513f1ba4919"
+      "sha256": "e128c2404828a9263dfe2a50c7e239f48d39fbbf0b02067210d641349b9a843e"
     }
   ],
   "outputs": [
     {
       "name": "base-office.sqlite",
-      "bytes": 58105856,
-      "sha256": "2d25a523a33bb298f06322fdb3423dd41b78cd4777564abc4b933ac338ebe392"
+      "bytes": 58093568,
+      "sha256": "1b88233c181a1891dc1709f22fbcb1352a3f1eeafdb03a83692a647156c7972b"
     },
     {
       "name": "roman-1954-office.sqlite",
       "bytes": 79314944,
-      "sha256": "af251f2ebbf8628acee99682125cd32aaac643b8662544e4a576220be99fa895"
+      "sha256": "f253b94b0db76902c1ae4272ff7421a5eae7985998aeb65a8789f9a95ef16363"
     },
     {
       "name": "office-resources.sqlite",
       "bytes": 12599296,
-      "sha256": "03c5b1e12fa97cab0a0a66d7a199bb8f9ceef56e60a46218fb7551a2113761e6"
+      "sha256": "39e026eecd5251515dbdb559f3e3ef3d2df712003c650090481117ccbfbccf03"
     }
   ]
 }

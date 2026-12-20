@@ -15,7 +15,7 @@ product information is at [horarum.com/about](https://horarum.com/about).
 ## What is included
 
 This repository is the source of the app as it is distributed. This revision
-corresponds to Hours 1.2.5 (build 79). It contains:
+corresponds to Hours 1.2.6 (build 80). It contains:
 
 - The SwiftUI app, shared core, and widget source
 - Gregorian notation and chant-playback code
