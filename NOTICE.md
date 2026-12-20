@@ -6,11 +6,11 @@ Hours is free software licensed under the GNU General Public License, version 3
 only. It comes with absolutely no warranty. You may redistribute and modify it
 under the terms in `LICENSE`.
 
-This revision contains the source of Hours 1.2.6 for iOS (build 82),
-including the databases in `HoursApp/Resources/SharedOffice` and
-`HoursApp/Resources/Missal`. The [source by build](README.md#source-by-build)
-lists the corresponding revisions for Android and earlier iOS builds,
-each with its own databases and chant sources.
+The [source by build](README.md#source-by-build) lists the corresponding
+revisions of Hours 1.2.6 for iOS and Android, each with its own databases
+and chant sources. This checkout includes the iOS reader changes prepared
+for build 83. The databases in `HoursApp/Resources/SharedOffice` and
+`HoursApp/Resources/Missal` are those of iOS build 82.
 The web app at https://liturgia.horarum.com, in `web-app`, reads a corpus
 exported from the same editions.
 The GPL chant transcriptions are reproduced under `Content`. Each app’s

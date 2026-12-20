@@ -586,6 +586,19 @@ public actor SQLiteContentRepository: ContentRepository {
     /// the days of every served year and into the widget's calendar.
     private var readStoredDays: [LiturgicalDay]?
     private var recipeHeaderCache: [Int64: StoredRecipeHeader] = [:]
+    /// The texts and scores of the Hours lately read, by their identifiers.
+    /// Bounded by the length of their JSON, and emptied by the system when
+    /// memory is wanted.
+    private let sectionTexts: NSCache<NSNumber, CachedSectionValue<StoredTextResource>> = {
+        let cache = NSCache<NSNumber, CachedSectionValue<StoredTextResource>>()
+        cache.totalCostLimit = 4 * 1024 * 1024
+        return cache
+    }()
+    private let sectionScores: NSCache<NSNumber, CachedSectionValue<ChantScore>> = {
+        let cache = NSCache<NSNumber, CachedSectionValue<ChantScore>>()
+        cache.totalCostLimit = 16 * 1024 * 1024
+        return cache
+    }()
     private var recipeHeaderInsertionOrder: [Int64] = []
     private var recipeHeaderInsertionHead = 0
     private var recipeHeaderCacheHitCount = 0
@@ -884,6 +897,15 @@ public actor SQLiteContentRepository: ContentRepository {
     }
 
     public func office(on date: LocalDay, hour: OfficeHour) throws -> OfficeDocument {
+        // Decoding leaves autoreleased Foundation objects behind, and a
+        // cooperative thread that goes on to the next read never drains
+        // them: reading an edition through held gigabytes until it was done.
+        try autoreleasepool {
+            try readOffice(on: date, hour: hour)
+        }
+    }
+
+    private func readOffice(on date: LocalDay, hour: OfficeHour) throws -> OfficeDocument {
         let interval = Self.signposter.beginInterval("OfficeRead")
         defer {
             Self.signposter.endInterval("OfficeRead", interval)
@@ -1568,11 +1590,12 @@ public actor SQLiteContentRepository: ContentRepository {
         hour: OfficeHour
     ) throws -> [OfficeSection] {
         let database = connection.pointer
+        // The sections are read as identifiers, and each text and score once:
+        // the same psalm, versicle and tone recur from Hour to Hour, and a
+        // score's timeline is costly to expand and decode again.
         let sql = """
-        SELECT recipe_sections.position, text_resources.payload, scores.payload
+        SELECT recipe_sections.position, recipe_sections.text_id, recipe_sections.score_id
         FROM recipe_sections
-        JOIN text_resources ON text_resources.id = recipe_sections.text_id
-        LEFT JOIN scores ON scores.id = recipe_sections.score_id
         WHERE recipe_sections.recipe_id = ?
         ORDER BY recipe_sections.position
         """
@@ -1583,54 +1606,63 @@ public actor SQLiteContentRepository: ContentRepository {
         }
         defer { sqlite3_finalize(statement) }
         try bind([recipeID], to: statement)
-        var sections: [OfficeSection] = []
+        var references: [(position: Int, text: Int64, score: Int64?)] = []
         while true {
             let step = sqlite3_step(statement)
-            if step == SQLITE_DONE { return sections }
-            guard step == SQLITE_ROW else {
+            if step == SQLITE_DONE { break }
+            guard step == SQLITE_ROW, sqlite3_column_type(statement, 1) != SQLITE_NULL else {
                 throw ContentRepositoryError.databaseUnavailable(String(cString: sqlite3_errmsg(database)))
             }
-            guard let textValue = sqlite3_column_blob(statement, 1) else {
-                throw ContentRepositoryError.invalidContent("A normalized recipe section is malformed.")
-            }
-            let position = Int(sqlite3_column_int64(statement, 0))
-            let textPayload = Data(
-                bytes: textValue,
-                count: Int(sqlite3_column_bytes(statement, 1))
-            )
-            let text = try decoder.decode(
-                StoredTextResource.self,
-                from: ContentPayloadCodec.decode(textPayload)
-            )
-            let chant: ChantScore?
-            if sqlite3_column_type(statement, 2) == SQLITE_NULL {
-                chant = nil
-            } else if let bytes = sqlite3_column_blob(statement, 2) {
-                let payload = Data(
-                    bytes: bytes,
-                    count: Int(sqlite3_column_bytes(statement, 2))
-                )
-                chant = try decoder.decode(
-                    ChantScore.self,
-                    from: ContentPayloadCodec.decode(payload)
-                )
-            } else {
-                throw ContentRepositoryError.invalidContent("A scored realization payload is malformed.")
-            }
-            sections.append(
-                OfficeSection(
-                    id: "\(date)-\(hour.rawValue)-section-\(position)",
-                    kind: text.kind,
-                    title: text.title,
-                    titleEnglish: text.titleEnglish,
-                    rubric: text.rubric,
-                    rubricEnglish: text.rubricEnglish,
-                    latin: text.latin,
-                    english: text.english,
-                    chant: chant
-                )
+            references.append((
+                position: Int(sqlite3_column_int64(statement, 0)),
+                text: sqlite3_column_int64(statement, 1),
+                score: sqlite3_column_type(statement, 2) == SQLITE_NULL ? nil : sqlite3_column_int64(statement, 2)
+            ))
+        }
+        return try references.map { reference in
+            let text = try storedText(reference.text)
+            return OfficeSection(
+                id: "\(date)-\(hour.rawValue)-section-\(reference.position)",
+                kind: text.kind,
+                title: text.title,
+                titleEnglish: text.titleEnglish,
+                rubric: text.rubric,
+                rubricEnglish: text.rubricEnglish,
+                latin: text.latin,
+                english: text.english,
+                chant: try reference.score.map(storedScore)
             )
         }
+    }
+
+    /// A text of the edition, kept once decoded.
+    private func storedText(_ id: Int64) throws -> StoredTextResource {
+        let key = NSNumber(value: id)
+        if let cached = sectionTexts.object(forKey: key) { return cached.value }
+        guard let payload = try queryInteger(
+            sql: "SELECT payload FROM text_resources WHERE id = ?", binding: id
+        ).first else {
+            throw ContentRepositoryError.invalidContent("A normalized recipe section is malformed.")
+        }
+        let decoded = try ContentPayloadCodec.decode(payload)
+        let text = try decoder.decode(StoredTextResource.self, from: decoded)
+        sectionTexts.setObject(CachedSectionValue(text), forKey: key, cost: decoded.count)
+        return text
+    }
+
+    /// A score of the edition, kept once decoded.
+    private func storedScore(_ id: Int64) throws -> ChantScore {
+        let key = NSNumber(value: id)
+        if let cached = sectionScores.object(forKey: key) { return cached.value }
+        guard let payload = try queryInteger(
+            sql: "SELECT payload FROM scores WHERE id = ?", binding: id
+        ).first else {
+            throw ContentRepositoryError.invalidContent("A scored realization payload is malformed.")
+        }
+        let decoded = try ContentPayloadCodec.decode(payload)
+        let score = try decoder.decode(ChantScore.self, from: decoded)
+        sectionScores.setObject(CachedSectionValue(score), forKey: key, cost: decoded.count)
+        return score
     }
 
     private func scores(forTextResource textID: Int64) throws -> [ChantScore] {
@@ -2296,6 +2328,11 @@ public actor SQLiteContentRepository: ContentRepository {
             }
         }
     }
+}
+
+private final class CachedSectionValue<Value>: NSObject {
+    let value: Value
+    init(_ value: Value) { self.value = value }
 }
 
 struct SQLiteContentRepositoryCacheMetrics: Equatable, Sendable {

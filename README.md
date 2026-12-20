@@ -15,8 +15,9 @@ See [horarum.com/about](https://horarum.com/about) for product information.
 
 ## What is included
 
-This revision corresponds to Hours 1.2.6 for iOS (build 82).
-For the Android builds and earlier iOS builds, see [Source by build](#source-by-build).
+This checkout includes the iOS reader changes prepared for build 83.
+For the source and databases of a particular build of Hours 1.2.6,
+see [Source by build](#source-by-build).
 
 The repository includes
 
@@ -56,7 +57,7 @@ Each revision contains the matching databases, GABC files and manifests.
 
 | Hours | iOS build | Android version code | Revision |
 | --- | --- | --- | --- |
-| 1.2.6 | 82 | — | This revision |
+| 1.2.6 | 82 | — | [`a671f26`](https://github.com/MCMXMCM/hours/tree/a671f262bf0b1ca2678a65ec8efa3d571819bc0a) |
 | 1.2.6 | 81 | 14 | [`46eb93d`](https://github.com/MCMXMCM/hours/tree/46eb93d59eb0b1ea2d520a304fcfcc14b8d491ea) |
 | 1.2.6 | 80 | 13 | [`25dbfc8`](https://github.com/MCMXMCM/hours/tree/25dbfc84a916800864d95931fedd892708f10dcd) |
 
