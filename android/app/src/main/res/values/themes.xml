@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The window behind Compose, light or dark as the system is until the app chooses. -->
+    <style name="Theme.Hours" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/hours_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <!-- The system's launch screen: the icon on the app's ground, held while the editions are made ready. -->
+    <style name="Theme.Hours.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/hours_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@android:drawable/sym_def_app_icon</item>
+        <item name="postSplashScreenTheme">@style/Theme.Hours</item>
+    </style>
+</resources>

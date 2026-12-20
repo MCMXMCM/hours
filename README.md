@@ -1,7 +1,7 @@
 # Hours
 
-Hours is a native iPhone and iPad app for praying the Roman Divine Office
-under the 1960 rubrics.
+Hours is an app for praying the Roman Divine Office under the 1960 rubrics
+on iPhone, iPad, Android and the web.
 
 The app presents all eight canonical hours in Latin with optional English,
 native Gregorian notation, a cantor guide for learning chants, a liturgical
@@ -9,15 +9,17 @@ calendar, the Mass of each day, and Home Screen widgets. Settings also offers
 a Roman 1954 edition, an offline Guide to Chant, and a rubrics reference.
 
 Hours is available from the
-[App Store](https://apps.apple.com/us/app/hours-roman-breviary/id6794589632);
-product information is at [horarum.com/about](https://horarum.com/about).
+[App Store](https://apps.apple.com/us/app/hours-roman-breviary/id6794589632)
+and [Google Play](https://play.google.com/store/apps/details?id=com.matthewmccarty.hours).
+See [horarum.com/about](https://horarum.com/about) for product information.
 
 ## What is included
 
-This repository is the source of the app as it is distributed. This revision
-corresponds to Hours 1.2.6 (build 80). It contains:
+This revision corresponds to Hours 1.2.6 for iOS (build 80) and Android
+(version code 13). The repository includes
 
-- The SwiftUI app, shared core, and widget source
+- The SwiftUI app, shared core and widgets for iPhone and iPad
+- The Kotlin and Jetpack Compose app, core and widgets in [android](android/)
 - Gregorian notation and chant-playback code
 - The bundled offline office databases and Missals, exactly as shipped
 - Source and provenance for the included GPL chant transcriptions
@@ -28,10 +30,12 @@ The Xcode project, targets, and Swift modules use the **Hours** name
 throughout.
 
 Chant is parsed and engraved by
-[gabc-parser](https://github.com/MCMXMCM/gabc-parser), under the MIT license:
+[gabc-parser](https://github.com/MCMXMCM/gabc-parser), under the MIT license.
 Xcode fetches its Swift package at the revision pinned in
-`Hours.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`,
-and the web app installs its TypeScript package at the release tag pinned in
+`Hours.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`.
+Gradle obtains the Kotlin libraries at the version in
+`android/gradle/libs.versions.toml`, and the web app installs its TypeScript
+package at the release tag pinned in
 `web-app/package.json`.
 
 The tooling that assembles the office databases and Missals from their
@@ -39,8 +43,8 @@ sources is not part of this repository, nor are the tests and development
 tools. The databases are published in the form the app ships, and
 [Content](Content/README.md) carries the editable GABC of every GPL-covered
 chant they contain, with a description of how a score is stored.
-The App Store icon artwork is likewise omitted, so a build from this
-repository has no app icon.
+The store icons are omitted. The iOS build has no app icon and the Android
+build uses the system icon.
 
 ## Project status
 
@@ -64,27 +68,40 @@ Their independent liturgical and musical review is pending.
 
 ## Building
 
-Requirements:
-
-- Xcode 27.1 or later
-- Swift 6.4 or later
-- Git LFS
-- Node.js 24 or later, only for the GPL source export and the web app
+Install Git LFS and fetch the databases and harp sound bank before building
+any of the apps.
 
 ```sh
 git lfs pull
+```
+
+### iOS
+
+With Xcode 27.1 or later and Swift 6.4 or later, run
+
+```sh
 make build
 ```
 
 The first build fetches the gabc-parser package from GitHub.
 
-To verify the GPL source export against the databases:
+### Android
+
+After `git lfs pull`, open `android` in Android Studio on macOS or follow the
+[command-line build instructions](android/README.md). The build uses Xcode
+for the shared guides and harp recordings.
+
+### GPL chant source
+
+With Node.js 24 or later, verify the editable scores against the databases.
 
 ```sh
 make check-gpl-source
 ```
 
-The web app is built with Node.js 24 or later, on macOS:
+### Web app
+
+On macOS with Node.js 24 or later, run
 
 ```sh
 cd web-app
@@ -92,9 +109,9 @@ npm ci
 npm run build
 ```
 
-It reads the Office and the Mass from a corpus exported from the office
-databases and Missals by tooling that is not part of this repository;
-`web-app/README.md` says more.
+The web app reads the Office and the Mass from a separate corpus exported
+from the databases and Missals. The exporter is outside this repository.
+See [web-app/README.md](web-app/README.md) for details.
 
 ## License
 

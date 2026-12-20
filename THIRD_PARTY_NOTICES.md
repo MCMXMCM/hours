@@ -29,8 +29,13 @@ license solely because a project or edition was consulted.
   gabc-parser carries a copy of each.
 - **gabc-parser** — MIT, version 0.8.1 (https://github.com/MCMXMCM/gabc-parser).
   Hours parses and engraves chant with its `GABCParser` and `GABCLayout`
-  libraries, which hold the Exsurge-derived glyph geometry above, and on the
-  web with its TypeScript package, which holds the same geometry.
+  libraries on iOS, its Kotlin libraries on Android and its TypeScript
+  package on the web. All three use the Exsurge-derived geometry above.
+- **Android libraries** — The Android app uses AndroidX, including Jetpack
+  Compose, Material 3, Glance, WorkManager and the bundled SQLite driver,
+  along with Kotlin, kotlinx.coroutines and kotlinx.serialization.
+  [The version catalog](android/gradle/libs.versions.toml) lists the
+  dependencies and the Gradle plugins used to build the app.
 - **FreePats Concert Harp** — Creative Commons CC0 1.0. Hours distributes the
   FreePats SF2 made from Versilian Community Sample Library stereo recordings.
   Its provenance, recording details, checksum, source, and public-domain

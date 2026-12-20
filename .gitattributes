@@ -4,3 +4,4 @@ HoursApp/Resources/SharedOffice/roman-1954-office.sqlite filter=lfs diff=lfs mer
 HoursApp/Resources/Missal/*.sqlite filter=lfs diff=lfs merge=lfs -text
 HoursApp/Resources/ConcertHarp.sf2 filter=lfs diff=lfs merge=lfs -text
 Content/*/gabc/*.gabc -text
+android/gradlew.bat text eol=crlf

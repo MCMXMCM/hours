@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hours</string>
+    <string name="widget_name">Current Hour</string>
+    <string name="widget_description">Shows the current feast or feria and canonical hour.</string>
+</resources>
