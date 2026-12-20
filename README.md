@@ -15,8 +15,8 @@ See [horarum.com/about](https://horarum.com/about) for product information.
 
 ## What is included
 
-This revision corresponds to Hours 1.2.6 for iOS (build 80) and Android
-(version code 13). The repository includes
+This revision corresponds to Hours 1.2.6 for iOS (build 81) and Android
+(version code 14). The repository includes
 
 - The SwiftUI app, shared core and widgets for iPhone and iPad
 - The Kotlin and Jetpack Compose app, core and widgets in [android](android/)

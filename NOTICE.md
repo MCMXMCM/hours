@@ -7,7 +7,7 @@ only. It comes with absolutely no warranty. You may redistribute and modify it
 under the terms in `LICENSE`.
 
 This repository contains the corresponding source of Hours 1.2.6 for iOS
-(build 80) and Android (version code 13), and of the Hours web app at
+(build 81) and Android (version code 14), and of the Hours web app at
 https://liturgia.horarum.com. Both native builds use the databases under
 `HoursApp/Resources/SharedOffice` and `HoursApp/Resources/Missal`.
 The web app in `web-app` reads a corpus exported from the same editions.
@@ -20,7 +20,7 @@ The bundled databases contain 3,109 chant scores from three collections
 published under `GPL-3.0-only`: 1,743 in the Roman 1960 database,
 `HoursApp/Resources/SharedOffice/base-office.sqlite`, and 1,366 in the Roman
 1954 database, `HoursApp/Resources/SharedOffice/roman-1954-office.sqlite`,
-both updated on 2026-12-12. The Missals and the Kyriale under
+both updated on 2026-12-14. The Missals and the Kyriale under
 `HoursApp/Resources/Missal` contain none: their chant is from GregoBase, under
 CC0.
 
