@@ -15,8 +15,10 @@ See [horarum.com/about](https://horarum.com/about) for product information.
 
 ## What is included
 
-This revision corresponds to Hours 1.2.6 for iOS (build 81) and Android
-(version code 14). The repository includes
+This revision corresponds to Hours 1.2.6 for iOS (build 82).
+For the Android builds and earlier iOS builds, see [Source by build](#source-by-build).
+
+The repository includes
 
 - The SwiftUI app, shared core and widgets for iPhone and iPad
 - The Kotlin and Jetpack Compose app, core and widgets in [android](android/)
@@ -45,6 +47,21 @@ tools. The databases are published in the form the app ships, and
 chant they contain, with a description of how a score is stored.
 The store icons are omitted. The iOS build has no app icon and the Android
 build uses the system icon.
+
+## Source by build
+
+The apps share the databases in `HoursApp/Resources`. Choose the revision
+for your build before running `git lfs pull` and `make check-gpl-source`.
+Each revision contains the matching databases, GABC files and manifests.
+
+| Hours | iOS build | Android version code | Revision |
+| --- | --- | --- | --- |
+| 1.2.6 | 82 | — | This revision |
+| 1.2.6 | 81 | 14 | [`46eb93d`](https://github.com/MCMXMCM/hours/tree/46eb93d59eb0b1ea2d520a304fcfcc14b8d491ea) |
+| 1.2.6 | 80 | 13 | [`25dbfc8`](https://github.com/MCMXMCM/hours/tree/25dbfc84a916800864d95931fedd892708f10dcd) |
+
+The Android source is unchanged since version code 14. Building it from
+this revision includes the later corrections to the Office and Mass.
 
 ## Project status
 

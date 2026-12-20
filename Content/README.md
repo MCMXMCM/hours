@@ -9,9 +9,12 @@ databases:
 - `Antiphonale-Romanum` holds the scores from the Antiphonale Romanum
   transcriptions of xmarteo.
 
-Each `gabc` directory contains one exact UTF-8 GABC file for each distinct
-transcription, named by the SHA-256 checksum of its text; a transcription that
-several scores sing, in one edition or in both, is written once.
+Each `gabc` directory contains one UTF-8 file per distinct transcription.
+The exporter appends a final line feed if the stored GABC lacks one.
+The filename and `gabcSHA256` are the SHA-256 checksum of the file,
+including that line feed. To recover the exact string in these editions,
+remove the final line feed. Scores that share a transcription in one or
+both editions refer to the same file.
 `manifest.json` lists every score that sings one: its database, its row in
 that database's `scores` table, its own identifier, its file, its source URL,
 its recorded upstream checksum and any modification the app records. It also

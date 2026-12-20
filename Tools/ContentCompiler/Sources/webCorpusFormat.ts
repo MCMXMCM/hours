@@ -193,7 +193,7 @@ export function webManifestPath(edition: WebEdition, release: string): string {
   return `${edition}/${release}/manifest.json`;
 }
 
-/** A library is named for the compiled edition (and Missal) it was made from. */
+/** Published libraries use a prefix of the compressed content digest. */
 export function webLibraryPath(edition: WebEdition, sourceKey: string): string {
   return `${edition}/library/${sourceKey}.v${webLibraryFormat}.sqlite.br`;
 }

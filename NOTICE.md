@@ -6,11 +6,13 @@ Hours is free software licensed under the GNU General Public License, version 3
 only. It comes with absolutely no warranty. You may redistribute and modify it
 under the terms in `LICENSE`.
 
-This repository contains the corresponding source of Hours 1.2.6 for iOS
-(build 81) and Android (version code 14), and of the Hours web app at
-https://liturgia.horarum.com. Both native builds use the databases under
-`HoursApp/Resources/SharedOffice` and `HoursApp/Resources/Missal`.
-The web app in `web-app` reads a corpus exported from the same editions.
+This revision contains the source of Hours 1.2.6 for iOS (build 82),
+including the databases in `HoursApp/Resources/SharedOffice` and
+`HoursApp/Resources/Missal`. The [source by build](README.md#source-by-build)
+lists the corresponding revisions for Android and earlier iOS builds,
+each with its own databases and chant sources.
+The web app at https://liturgia.horarum.com, in `web-app`, reads a corpus
+exported from the same editions.
 The GPL chant transcriptions are reproduced under `Content`. Each app’s
 About page shows the license and links to these notices.
 
@@ -24,9 +26,9 @@ both updated on 2026-12-14. The Missals and the Kyriale under
 `HoursApp/Resources/Missal` contain none: their chant is from GregoBase, under
 CC0.
 
-The editable GABC of every one of these scores, exactly as the app stores it,
-is reproduced under `Content`, one file for each distinct transcription (2,573
-files). The manifest alongside each export records, for every covered score,
+The editable GABC of every score is reproduced under `Content` in 2,579
+distinct files. Each file preserves the stored text and adds a final line
+feed. The manifest alongside each export records, for every covered score,
 its database and row, its own identifier, its source URL, the recorded
 upstream checksum, the GABC checksum, any modification the app records, and
 its file. `Content/README.md` describes the export and how the databases store
@@ -39,7 +41,7 @@ a score.
 - Pinned upstream revision:
   `84ce1514306be54bf4e693c9e8aa3bfd5e5aa3f2`
 - 3,074 scores, 1,727 in the Roman 1960 database and 1,347 in the Roman 1954
-  database, reproduced in 2,553 files under `Content/Nocturnale-Romanum/gabc`
+  database, reproduced in 2,559 files under `Content/Nocturnale-Romanum/gabc`
 
 Hours has modified these transcriptions. None is distributed exactly as it is
 published upstream.
@@ -51,6 +53,11 @@ In the Roman 1960 database:
   header is replaced by a `name:` line; the adiastematic (NABC) neume layer,
   the Euouae, and presentational markup are absent; and many are one
   separately sung part of a longer upstream score.
+- On 2026-12-14 the full and shorter responses of the Invitatory
+  *Laudémus Deum nostrum* were set with the names of St Bridget,
+  St Margaret, St Hedwig and St Elizabeth. The eight settings follow the
+  examples for names of three and four syllables in the Nocturnale.
+  The manifest identifies the source settings 1111I and MUNXIa.
 - The December revision selects the non-Paschal ending of
   *Custodiébant* after Septuagesima and supplies the Paschal ending of
   *Ave María* in both the whole and the shorter invitatory response.

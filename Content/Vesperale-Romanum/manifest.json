@@ -7,14 +7,14 @@
   "databases": [
     {
       "path": "HoursApp/Resources/SharedOffice/base-office.sqlite",
-      "sha256": "0bd6733d8697a3cce5bf902c290ca568fe8e787c7a635e19f8e5349c047ee8f9",
-      "corpusVersion": "perennial-2025-2284-reviewed-2025-2036-v1-corrected-ada274acc525",
+      "sha256": "1198757c939d6038df9d2de3f3db7b0756eb300058c5897a285dc4cad8e7efab",
+      "corpusVersion": "perennial-2025-2284-reviewed-2025-2036-v1-corrected-399a05a0173f",
       "createdAt": "2026-11-02T17:15:00.453Z",
       "rubrics": "Rubrics 1960 - 1960"
     },
     {
       "path": "HoursApp/Resources/SharedOffice/roman-1954-office.sqlite",
-      "sha256": "98b6209360d9c33e1d77cea2d268af80f31906b9547d5b4ef9da528b9efba4ff",
+      "sha256": "2c89f1837f1d811e2b9c5012dc35c7deaac994f19adb793aed81f681832da9f6",
       "corpusVersion": "roman-1954-2025-01-01-2284-12-31-source-v22-corrected-8e50d6f90895",
       "createdAt": "2026-09-07T00:00:00Z",
       "rubrics": "Divino Afflatu - 1954"
@@ -22,7 +22,7 @@
   ],
   "sharedCatalog": {
     "path": "HoursApp/Resources/SharedOffice/office-resources.sqlite",
-    "sha256": "b0f4ce542c210e5e1a605fff1b455e82ac181eaaa091768af93e60cc369fd70b"
+    "sha256": "1d693b60611cd1349a24643cb0cba8cc825aac1ed1ca3617f448a2a176252d03"
   },
   "scoreCount": 33,
   "fileCount": 18,
@@ -281,7 +281,7 @@
     },
     {
       "database": "HoursApp/Resources/SharedOffice/roman-1954-office.sqlite",
-      "scoreRow": 3061,
+      "scoreRow": 3062,
       "contentScoreID": "reference-ebaab375c0f380f2",
       "file": "gabc/4588d77c02aa6dd3318b95263e1f28995ef33118ac86b06c693ed4c6288d6763.gabc",
       "incipit": "Amen dico vobis, quia plorábitis et flébitis vos: mundus autem gaudébit, vos vero contristabímini, sed tristítia vestra convertétur in gáudium, allelúja",
@@ -337,7 +337,7 @@
     },
     {
       "database": "HoursApp/Resources/SharedOffice/roman-1954-office.sqlite",
-      "scoreRow": 7748,
+      "scoreRow": 7749,
       "contentScoreID": "reference-e403040727ec8ee0",
       "file": "gabc/deaf00821325c83487d35bf9a6650c424d035c13b570dd5bebac14d4c1bda18f.gabc",
       "incipit": "Quis es tu, qui venísti ad me curáre vúlnera mea? Ego sum Apóstolus Christi: nihil in me dúbites, fília",
@@ -351,7 +351,7 @@
     },
     {
       "database": "HoursApp/Resources/SharedOffice/roman-1954-office.sqlite",
-      "scoreRow": 9037,
+      "scoreRow": 9038,
       "contentScoreID": "reference-fdae0fb716ea6b9d",
       "file": "gabc/e7b222356febac810d6783b12bcb1c462c9bc72d415a631e15164ac92286e969.gabc",
       "incipit": "Quis es tu, qui venísti ad me curáre vúlnera mea? Ego sum Apóstolus Christi: nihil in me dúbites, fília",
@@ -365,7 +365,7 @@
     },
     {
       "database": "HoursApp/Resources/SharedOffice/roman-1954-office.sqlite",
-      "scoreRow": 10503,
+      "scoreRow": 10504,
       "contentScoreID": "reference-2b079b4bdf63032a",
       "file": "gabc/9f02b14750edf3dd48005ebe05dd3d54c78a486caf00dd10a6065afe1160556a.gabc",
       "incipit": "Dómine",
@@ -380,7 +380,7 @@
     },
     {
       "database": "HoursApp/Resources/SharedOffice/roman-1954-office.sqlite",
-      "scoreRow": 10796,
+      "scoreRow": 10795,
       "contentScoreID": "reference-963a7326682b642e",
       "file": "gabc/3677b615f2815d0f3646c294b7691eafe691b7fa60e37a4d409b06e02432ceb0.gabc",
       "incipit": "Læva ejus sub cápite meo, et déxtera illíus amplexábitur me, allelúja",
@@ -394,7 +394,7 @@
     },
     {
       "database": "HoursApp/Resources/SharedOffice/roman-1954-office.sqlite",
-      "scoreRow": 10828,
+      "scoreRow": 10827,
       "contentScoreID": "reference-660069d1956277b4",
       "file": "gabc/a03ed2aa6e0184b37283c95d3454f8606ec0221a2b0889378c385d37ca45b2fb.gabc",
       "incipit": "Beáta Mater et intácta Virgo María, gloriósa Regína mundi, intercéde pro nobis ad Dóminum. Allelúja",
@@ -408,7 +408,7 @@
     },
     {
       "database": "HoursApp/Resources/SharedOffice/roman-1954-office.sqlite",
-      "scoreRow": 11456,
+      "scoreRow": 11452,
       "contentScoreID": "reference-80f99eca95758676",
       "file": "gabc/f535ff65be618511568f5124167d033b06c7d9f419d4dc08f52a8ca7d7b0dd17.gabc",
       "incipit": "Læva ejus sub cápite meo, et déxtera illíus amplexábitur me, allelúja",
@@ -422,7 +422,7 @@
     },
     {
       "database": "HoursApp/Resources/SharedOffice/roman-1954-office.sqlite",
-      "scoreRow": 11710,
+      "scoreRow": 11706,
       "contentScoreID": "reference-2d8c42b24eaae7eb",
       "file": "gabc/d1b7c840e26134f789eded1d54e065738b7b148d6ddb61f8789e1c09b646ac8e.gabc",
       "incipit": "Dómine, si vis, potes me mundáre: et ait Jesus: Volo, mundáre",
@@ -436,7 +436,7 @@
     },
     {
       "database": "HoursApp/Resources/SharedOffice/roman-1954-office.sqlite",
-      "scoreRow": 11891,
+      "scoreRow": 11886,
       "contentScoreID": "reference-905721534513b8fc",
       "file": "gabc/4f00a8b01f1dffc8efe5332dd2c7d9f101043650f85791a81b524ea4e96a72c9.gabc",
       "incipit": "Læva ejus sub cápite meo, et déxtera illíus amplexábitur me, allelúja",
@@ -450,7 +450,7 @@
     },
     {
       "database": "HoursApp/Resources/SharedOffice/roman-1954-office.sqlite",
-      "scoreRow": 11955,
+      "scoreRow": 11950,
       "contentScoreID": "reference-2b079b4bdf63032a",
       "file": "gabc/9f02b14750edf3dd48005ebe05dd3d54c78a486caf00dd10a6065afe1160556a.gabc",
       "incipit": "Dómine",
@@ -465,7 +465,7 @@
     },
     {
       "database": "HoursApp/Resources/SharedOffice/roman-1954-office.sqlite",
-      "scoreRow": 12570,
+      "scoreRow": 12565,
       "contentScoreID": "reference-da5f2c57bbf6d90f",
       "file": "gabc/e1420b6c8d93689139b34e007ab1c08dcc03cead818e5c303de103d6162b58fb.gabc",
       "incipit": "Beáta quæ credidísti, quæ dicta sunt tibi a Dómino: cum Christo regnas in ætérnum",
@@ -479,7 +479,7 @@
     },
     {
       "database": "HoursApp/Resources/SharedOffice/roman-1954-office.sqlite",
-      "scoreRow": 13334,
+      "scoreRow": 13329,
       "contentScoreID": "reference-e85bc3aa634bdea8",
       "file": "gabc/18749ea2cf3de90a360368ffe61c71f915a25e71d9eac95c14bae493be6f4112.gabc",
       "incipit": "Ipse Jesus erat incípiens quasi annórum trigínta, ut putabátur, fílius Joseph, allelúja",

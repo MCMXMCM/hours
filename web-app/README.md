@@ -1,9 +1,8 @@
 # Hours web app
 
-This is the source of the Hours web app as it is released at
-https://liturgia.horarum.com: a client-side React and TypeScript
-progressive web app, built with Vite, that gives readers without an iPhone
-or iPad the same Office and Mass as the native app. Its chant is engraved by
+[Hours for the web](https://liturgia.horarum.com) is a React and TypeScript
+progressive web app built with Vite. It presents the same Office and Mass
+as the native apps. Its chant is engraved by
 [gabc-parser](https://github.com/MCMXMCM/gabc-parser).
 
 ## Building
@@ -28,6 +27,20 @@ databases under `HoursApp/Resources/SharedOffice` and the Missals under
 `HoursApp/Resources/Missal`, by tooling that is not part of this repository.
 `Tools/ContentCompiler/Sources/webCorpusFormat.ts` documents its form. The
 editable source of the GPL chant it carries is under `Content`.
+
+## Shared readings
+
+Shared links preserve the edition, language and section, and the choice of
+Mass on days with several Masses. The reader handles these links in
+`src/reader/readerLink.ts`. The preview renderer in
+`scripts/office-preview/render.mjs` adds the title and date to the page
+metadata. To build its title index from a complete exported corpus, run
+
+```sh
+node scripts/office-preview/build.mjs titles.json /path/to/corpus
+```
+
+The web app can be built without this index or the preview image.
 
 ## License
 

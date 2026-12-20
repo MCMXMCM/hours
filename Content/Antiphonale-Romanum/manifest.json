@@ -7,7 +7,7 @@
   "databases": [
     {
       "path": "HoursApp/Resources/SharedOffice/roman-1954-office.sqlite",
-      "sha256": "98b6209360d9c33e1d77cea2d268af80f31906b9547d5b4ef9da528b9efba4ff",
+      "sha256": "2c89f1837f1d811e2b9c5012dc35c7deaac994f19adb793aed81f681832da9f6",
       "corpusVersion": "roman-1954-2025-01-01-2284-12-31-source-v22-corrected-8e50d6f90895",
       "createdAt": "2026-09-07T00:00:00Z",
       "rubrics": "Divino Afflatu - 1954"
@@ -15,14 +15,14 @@
   ],
   "sharedCatalog": {
     "path": "HoursApp/Resources/SharedOffice/office-resources.sqlite",
-    "sha256": "b0f4ce542c210e5e1a605fff1b455e82ac181eaaa091768af93e60cc369fd70b"
+    "sha256": "1d693b60611cd1349a24643cb0cba8cc825aac1ed1ca3617f448a2a176252d03"
   },
   "scoreCount": 2,
   "fileCount": 2,
   "entries": [
     {
       "database": "HoursApp/Resources/SharedOffice/roman-1954-office.sqlite",
-      "scoreRow": 10449,
+      "scoreRow": 10450,
       "contentScoreID": "reference-1685d40946bda72a",
       "file": "gabc/b43d9f4fce5b82affc4d10649ca3c358fec497b295cf31a3fa5a6ff130436292.gabc",
       "incipit": "Cum descendísset Jesus de monte, ecce leprósus véniens adorábat eum, dicens: Dómine, si vis, potes me mundáre: et exténdens manum, tétigit eum, dicens: Volo, mundáre",
@@ -36,7 +36,7 @@
     },
     {
       "database": "HoursApp/Resources/SharedOffice/roman-1954-office.sqlite",
-      "scoreRow": 11087,
+      "scoreRow": 11085,
       "contentScoreID": "reference-f520c25a81fc184c",
       "file": "gabc/1111872d5b034a805b315eb5085485c237f5c1877e7fb5a4fed232d4cb926141.gabc",
       "incipit": "Cum transíret Jesus quoddam castéllum, occurrérunt ei decem viri leprósi, qui stetérunt a longe et levavérunt vocem dicéntes: Jesu præcéptor, miserére nostri",

@@ -23,12 +23,16 @@ https://github.com/xmarteo/Antiphonale_Romanum
 Pinned revision:
 988498498631e5463ea5ef638f23118bf23ebc54
 
-Hours has modified these transcriptions. Between 2026-07-24 and 2026-12-12
+Hours has modified these transcriptions. Between 2026-07-24 and 2026-12-14
 selected scores were given new headers; their adiastematic neume layer,
 Euouae, and presentational markup were removed; some were divided, shortened
 to the part the Office sings, or set to other words; and all were assigned
 application identifiers and provenance records, combined with other office
 content, and packaged into SQLite.
+
+On 2026-12-14 the names of St Bridget, St Margaret, St Hedwig and St Elizabeth
+were set in the full and shorter responses of the Roman 1960 Invitatory
+Laudémus Deum nostrum, following the examples in the Nocturnale Romanum.
 
 The exact corresponding source for this build, including editable GABC files,
 checksums, and a fuller account of the modifications, is published with the

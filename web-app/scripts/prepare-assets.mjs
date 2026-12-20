@@ -58,6 +58,18 @@ copy(
   join(publicDirectory, "fonts", "EBGaramond-OFL.txt"),
 );
 
+// Use the same daytime Sext header that appears on the Hours App Store page.
+const storeHeader = join(
+  repository,
+  "appstore-images",
+  "2026-10-engraving",
+  "product-page-header-3840x1646",
+  "header-day.png",
+);
+if (existsSync(storeHeader)) {
+  copy(storeHeader, join(publicDirectory, "icons", "hours-sext-header.png"));
+}
+
 // The hour wheel's tapestry and pointer, and the icons, are the publisher's
 // artwork, kept with the public site; a checkout of the published source
 // does not carry them, and the app is then built without them.
